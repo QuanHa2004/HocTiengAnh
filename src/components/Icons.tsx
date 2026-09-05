@@ -163,3 +163,14 @@ export const TrophyIcon = (props: IconProps) => (
     <path d="M10 14h4l.6 4H9.4l.6-4ZM7.5 20h9" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 );
+
+/** Bút chì — lối vào khu soạn nội dung, chỉ hiện với biên tập viên. */
+export const PencilIcon = (props: IconProps) => (
+  <svg {...base(props)} aria-hidden="true">
+    <path
+      d="M4 16.2 15.4 4.8a2.6 2.6 0 0 1 3.8 3.8L7.8 20H4v-3.8Z"
+      fill="currentColor"
+    />
+    <path d="M13.6 6.6 17.4 10.4" stroke="var(--surface)" strokeWidth="1.8" />
+  </svg>
+);

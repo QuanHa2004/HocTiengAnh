@@ -59,7 +59,7 @@ erDiagram
 
 ---
 
-## 2. Năm quyết định thiết kế đáng chú ý
+## 2. Sáu quyết định thiết kế đáng chú ý
 
 ### 2.1. Câu hỏi là một *pool*, không thuộc sở hữu của bài học
 
@@ -130,6 +130,29 @@ View `v_learning_path` đã tính sẵn `path_index` bằng `ROW_NUMBER()`, nên
 `lesson_sessions.idempotency_key` là UUID do client sinh khi **bắt đầu** phiên. API hoàn thành bài dùng chính key đó, và `sp_complete_lesson` khoá hàng phiên bằng `SELECT ... FOR UPDATE` rồi kiểm tra `state`.
 
 Người dùng bấm hai lần, mở hai tab, hay mạng retry — lần thứ hai trả về 0 XP và không đổi gì (đã test).
+
+---
+
+### 2.6. Phân quyền nằm trên `users`, không có bảng riêng
+
+```sql
+role ENUM('learner','editor','admin') NOT NULL DEFAULT 'learner'
+```
+
+Một cột ENUM thay vì bộ ba bảng `roles` / `permissions` / `role_permissions`. Hệ thống có đúng **hai** loại việc — học và soạn nội dung — nên mô hình RBAC đầy đủ chỉ thêm ba lần JOIN vào mọi lần kiểm tra quyền mà không diễn đạt thêm được gì.
+
+`role` đi kèm hàng `users` vốn đã được nạp sẵn ở mỗi request (`getCurrentUser()` đọc nó cùng phiên đăng nhập), nên kiểm tra quyền **không tốn thêm truy vấn nào**. Đây cũng là lý do `role` nằm ở `users` chứ không ở `user_stats`: nó đọc nhiều, ghi gần như không bao giờ — đúng nhóm với email và tên đăng nhập.
+
+Mở rộng sau này dùng `ALGORITHM=INSTANT` như với `exercises.type`:
+
+```sql
+ALTER TABLE users MODIFY role ENUM('learner','editor','admin','moderator')
+  NOT NULL DEFAULT 'learner', ALGORITHM=INSTANT;
+```
+
+Thêm giá trị vào **cuối** danh sách ENUM là thao tác tức thì, không chép lại bảng.
+
+**Không có admin mặc định.** Database vừa dựng xong thì mọi tài khoản đều là `learner`. Cấp quyền đầu tiên phải qua `npm run role -- <tài-khoản> admin`, tức là phải có quyền truy cập database. Không mở endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
 
 ---
 

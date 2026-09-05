@@ -7,6 +7,7 @@ import {
   DumbbellIcon,
   GlobeIcon,
   LogoutIcon,
+  PencilIcon,
   UserIcon,
 } from "@/components/Icons";
 import { api } from "@/lib/client/api";
@@ -18,14 +19,30 @@ const LINKS = [
   { href: "/profile", label: "Hồ sơ", Icon: UserIcon },
 ];
 
+const ADMIN_LINK = { href: "/admin", label: "Soạn bài", Icon: PencilIcon };
+
 /**
  * Điều hướng chính. Cùng một danh sách link, hai cách hiển thị:
  *   - màn hình lớn: cột dọc cố định bên trái
  *   - màn hình nhỏ: thanh tab dưới đáy, trong tầm ngón tay cái
+ *
+ * `canEdit` chỉ quyết định có VẼ link "Soạn bài" hay không. Quyền thật nằm ở
+ * layout của /admin và ở requireEditor() trong từng route API — ẩn link đi
+ * không phải là biện pháp bảo vệ.
  */
-export function NavRail({ displayName }: { displayName: string }) {
+export function NavRail({
+  displayName,
+  canEdit = false,
+}: {
+  displayName: string;
+  canEdit?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
+
+  // Thanh tab dưới đáy chỉ vừa 4 mục trên màn hình hẹp, nên link soạn bài chỉ
+  // thêm vào cột dọc ở desktop — nơi người soạn thực sự ngồi làm việc.
+  const railLinks = canEdit ? [...LINKS, ADMIN_LINK] : LINKS;
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });
@@ -49,7 +66,7 @@ export function NavRail({ displayName }: { displayName: string }) {
         </Link>
 
         <ul className="flex flex-1 flex-col gap-1.5">
-          {LINKS.map(({ href, label, Icon }) => (
+          {railLinks.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link
                 href={href}

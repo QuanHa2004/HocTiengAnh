@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { NavRail } from "@/components/app/NavRail";
 import { TopBar } from "@/components/app/TopBar";
-import { getCurrentUser } from "@/lib/auth";
+import { canEditContent, getCurrentUser } from "@/lib/auth";
 import { getHeaderStats } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-dvh lg:pl-60">
-      <NavRail displayName={stats.user.displayName ?? stats.user.username} />
+      <NavRail
+        displayName={stats.user.displayName ?? stats.user.username}
+        canEdit={canEditContent(user.role)}
+      />
 
       <div className="mx-auto max-w-4xl px-4 pb-28 lg:pb-12">
         {/* `key` theo mốc hồi tim: server trả về con số mới thì TopBar được dựng

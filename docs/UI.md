@@ -100,7 +100,37 @@ Cùng lý do, đáp án được báo lên component cha **ngay trong handler b�
 
 ---
 
-## 6. Cấu trúc
+## 6. Khu quản trị `/admin`
+
+**Khung riêng, không dùng lại khung học viên.** Người học bấm nút to, mỗi màn một việc; người soạn bài nhập liệu dày đặc và cần nhìn nhiều thứ cùng lúc. Ép chung một bộ component sẽ làm hỏng cả hai. Nhưng vẫn dùng chung **hệ màu** ở mục 1 để không lạc quẻ.
+
+**Chặn quyền ở `src/app/admin/layout.tsx`.** Layout của App Router bọc mọi trang con, nên kiểm tra một lần là che được cả khu. Học viên bị đưa về `/learn` chứ không thấy trang báo lỗi — với họ, khu quản trị đơn giản là không tồn tại.
+
+Đây **chỉ là lớp cho trải nghiệm**. Mỗi route dưới `/api/admin` vẫn tự gọi `requireEditor()` riêng: giấu nút bấm không phải là phân quyền, người dùng vẫn gọi thẳng API được.
+
+**Link "Soạn bài" chỉ thêm vào cột dọc ở desktop**, không thêm vào thanh tab dưới đáy — thanh đó chỉ vừa 4 mục trên màn hình hẹp, và người soạn thực sự ngồi làm việc trên máy tính.
+
+### Ba lựa chọn giao diện đáng nói
+
+**Sửa tại chỗ, không có màn hình riêng cho từng cấp.** Bấm vào tên chặng/phần/bài là sửa được ngay. Chuyển giữa chế độ xem và chế độ sửa bằng `key` chứ không bằng effect — thoát chế độ sửa thì input bị gỡ hẳn nên không cần đặt lại giá trị nháp, tránh kiểu `setState` trong effect mà React Compiler cảnh báo.
+
+**Nạp lại cả cây sau mỗi thao tác ghi.** Nghe lãng phí, nhưng server còn tính lại nhiều thứ client không thấy: `position` của node mới, `units.lesson_count`, `content_version`. Đoán những giá trị đó ở client là con đường ngắn nhất tới giao diện hiển thị sai lệch so với database.
+
+**Form hỏi theo cách người soạn nghĩ.** Với câu xếp câu, người soạn gõ nguyên câu `I am a student`; server mới tách thành 4 hàng `exercise_options` đúng thứ tự. Bắt họ tự nhập từng thẻ kèm `role` và `position` thì chỉ cần một ô sai là câu hỏi không thể trả lời đúng — mà lỗi đó chỉ lộ ra khi có học viên kẹt giữa bài.
+
+### Cảnh báo hiện ngay trên giao diện
+
+Ba trạng thái làm hỏng trải nghiệm học nhưng database vẫn cho phép, nên phải nhìn thấy được:
+
+- bài **chưa có câu hỏi nào** — chữ đỏ, và nút "Xuất bản" bị khoá
+- câu hỏi **chưa gắn vào bài nào** — chữ cam ở kho câu hỏi và trang chủ quản trị
+- câu hỏi **đang dùng ở nhiều bài** — nhắc rõ sửa ở đây sẽ đổi nội dung tất cả những bài đó
+
+Nút xoá luôn hai bước (bấm lần nữa để xác nhận) và tách khỏi nút lưu — hai hành động có hậu quả trái ngược thì không đặt cạnh nhau.
+
+---
+
+## 7. Cấu trúc
 
 ```
 src/app/
@@ -119,6 +149,11 @@ src/components/
   lesson/LessonRunner.tsx     bộ điều phối buổi học
   lesson/FeedbackFooter.tsx, LessonComplete.tsx, SpeakButton.tsx
   lesson/exercises/           WordBank, MatchingPairs, PictureSelection, FillBlank
+  admin/ui.tsx                Field, TextInput, Card, StatusPill, DangerButton
+  admin/CourseTree.tsx        cây chặng/phần/bài, sửa tại chỗ
+  admin/ExerciseEditor.tsx    form soạn bài cho cả 4 dạng
+  admin/LessonExercises.tsx   chọn và sắp thứ tự câu hỏi trong bài
+  admin/CourseCreator.tsx, ExerciseDangerZone.tsx
 src/lib/client/
   api.ts                      fetch + ApiClientError (bắt lỗi theo `code`)
   sound.ts                    Web Audio + Web Speech
@@ -126,9 +161,11 @@ src/lib/client/
 
 ---
 
-## 7. Việc còn lại
+## 8. Việc còn lại
 
 - **Nội dung học**: 2 chặng, 7 phần, 27 bài, 100 câu hỏi.
 - **Ảnh minh hoạ**: 21 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc). Thêm câu chọn ảnh cho chủ đề mới thì cần vẽ thêm.
+- **Tải ảnh lên từ giao diện** — hiện chỉ chọn được ảnh đã có trong `public/media/`.
+- **Kéo thả để sắp thứ tự** — hiện dùng nút ↑ ↓, đủ dùng nhưng chậm khi bài dài.
 - **Nút chuyển nền sáng/tối thủ công** — cột `user_settings.theme` và API `PATCH /api/me/settings` đã sẵn sàng, chỉ thiếu phần giao diện.
 - **Rate limit** cho `/api/auth/login` và `/api/auth/register` trước khi lên production.

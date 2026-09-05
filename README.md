@@ -85,6 +85,25 @@ npm run seed:demo      # tạo tài khoản: demo / demo12345
 
 ---
 
+## Soạn nội dung (tuỳ chọn)
+
+Khoá tiếng Anh A1 đã có sẵn 100 câu hỏi. Muốn thêm khoá học, bài học hay câu hỏi **qua giao diện** thì cần quyền quản trị.
+
+Database vừa dựng xong thì mọi tài khoản đều là học viên — không có admin mặc định. Cấp quyền cho tài khoản của bạn:
+
+```bash
+npm run role -- demo admin     # thay "demo" bằng tên đăng nhập của bạn
+npm run role                   # xem ai đang có quyền
+```
+
+Đăng xuất rồi đăng nhập lại, mục **Soạn bài** sẽ hiện trong thanh điều hướng bên trái (chỉ trên màn hình lớn), dẫn tới **http://localhost:3000/admin**.
+
+Ở đó bạn tạo được khoá học mới, thêm chặng → phần → bài, soạn câu hỏi cả 4 dạng rồi gắn vào bài. Chi tiết ở mục 7 của [`docs/API.md`](docs/API.md).
+
+> Không có endpoint "tự phong admin" — cấp quyền buộc phải qua database, để người biết đường dẫn `/admin` không tự chiếm được quyền.
+
+---
+
 ## Các lệnh
 
 | Lệnh | Tác dụng |
@@ -95,7 +114,9 @@ npm run seed:demo      # tạo tài khoản: demo / demo12345
 | `npm run db:setup` | Dựng database, bỏ qua thứ đã tồn tại |
 | `npm run db:reset` | **XOÁ** database rồi dựng lại từ đầu — mất hết dữ liệu người dùng |
 | `npm run seed:demo` | Tạo tài khoản demo (cần server đang chạy) |
-| `npm run smoke` | Test 65 điểm trên toàn bộ API (cần server đang chạy) |
+| `npm run role` | Xem hoặc đổi quyền tài khoản: `npm run role -- demo admin` |
+| `npm run smoke` | Test 66 điểm trên API học viên (cần server đang chạy) |
+| `npm run smoke:admin` | Test 56 điểm trên API quản trị (cần server đang chạy) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | ESLint |
 
@@ -142,6 +163,9 @@ Xoá cache build rồi chạy lại:
 rm -rf .next && npm run dev
 ```
 
+**Vào `/admin` thì bị đá về trang học**
+Tài khoản chưa có quyền. Chạy `npm run role -- <tên-đăng-nhập> admin` rồi **đăng xuất và đăng nhập lại** — quyền được đọc lúc tạo phiên.
+
 **Chữ tiếng Việt bị hỏng thành `B?n H?c Th?`**
 Không phải lỗi ứng dụng — thường do gõ lệnh `curl` có tiếng Việt trong Git Bash trên Windows. Nhập liệu qua trình duyệt luôn đúng.
 
@@ -161,14 +185,18 @@ docs/
 scripts/
   db-setup.mjs     dựng database
   seed-demo-user.mjs
-  smoke-api.mjs    test end-to-end 65 điểm
+  set-role.mjs     cấp/thu hồi quyền soạn nội dung
+  smoke-api.mjs    test end-to-end 66 điểm (luồng học viên)
+  smoke-admin.mjs  test end-to-end 56 điểm (luồng quản trị)
 src/
-  app/api/         20 route handler
+  app/api/         20 route handler cho học viên
+  app/api/admin/   10 route handler soạn nội dung (chặn bằng requireEditor)
   app/(auth)/      đăng nhập, đăng ký
   app/(app)/       học, khoá học, hồ sơ — có thanh điều hướng
   app/lesson/      màn làm bài, toàn màn hình
-  components/      29 file giao diện
-  lib/             db, auth, chấm bài, tim, streak
+  app/admin/       khu soạn nội dung, layout tự chặn quyền
+  components/      giao diện học viên + components/admin/
+  lib/             db, auth, chấm bài, tim, streak, soạn nội dung
 public/media/      ảnh minh hoạ SVG
 ```
 

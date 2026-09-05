@@ -177,3 +177,26 @@ export function clientIp(request: Request): string | null {
   if (forwarded) return forwarded.split(",")[0].trim();
   return request.headers.get("x-real-ip");
 }
+
+/** Vai trò được phép sửa nội dung khoá học. */
+export const CONTENT_ROLES = ["editor", "admin"] as const;
+export type Role = AuthUser["role"];
+
+export function canEditContent(role: Role): boolean {
+  return role === "editor" || role === "admin";
+}
+
+/**
+ * Dùng ở mọi route quản trị nội dung. Ném 401 nếu chưa đăng nhập, 403 nếu
+ * đăng nhập rồi nhưng chỉ là học viên.
+ *
+ * Phân biệt 401/403 là cố ý: giao diện thấy 401 thì đưa về trang đăng nhập,
+ * thấy 403 thì hiện thông báo "không đủ quyền" — hai hành vi khác hẳn nhau.
+ */
+export async function requireEditor(): Promise<AuthUser> {
+  const user = await requireUser();
+  if (!canEditContent(user.role)) {
+    throw ApiError.forbidden("Chuc nang nay danh cho quan tri vien");
+  }
+  return user;
+}

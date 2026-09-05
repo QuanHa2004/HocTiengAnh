@@ -248,7 +248,115 @@ Lịch sử học gần đây.
 
 ---
 
-## 7. Cấu trúc mã nguồn
+## 7. API quản trị nội dung
+
+Mọi endpoint dưới `/api/admin/` đi qua `requireEditor()`: **401** nếu chưa đăng nhập, **403** nếu đăng nhập rồi nhưng `users.role` là `learner`.
+
+### Phân quyền
+
+`users.role` có ba giá trị:
+
+| Vai trò | Học bài | Soạn nội dung |
+|---|---|---|
+| `learner` (mặc định) | có | không |
+| `editor` | có | có |
+| `admin` | có | có |
+
+Hiện `editor` và `admin` có cùng quyền. Tách sẵn hai bậc để sau này thêm những việc chỉ admin được làm (quản lý người dùng, xoá khoá học) mà không phải đổi schema.
+
+Database vừa dựng xong thì **mọi tài khoản đều là `learner`** — không có admin mặc định. Cấp quyền đầu tiên bằng script, tức là phải có quyền truy cập database:
+
+```bash
+npm run role                      # xem ai đang có quyền
+npm run role -- demo admin        # cấp quyền cho tài khoản "demo"
+npm run role -- demo learner      # thu hồi
+```
+
+Không có endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
+
+### Khoá học
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/admin/courses` | Danh sách **mọi** khoá (kể cả nháp) + danh sách ngôn ngữ |
+| POST | `/api/admin/courses` | Tạo khoá mới (trạng thái `draft`) |
+| GET | `/api/admin/courses/:id` | Toàn bộ cây chặng → phần → bài |
+| PATCH | `/api/admin/courses/:id` | Đổi tên, mô tả, trạng thái, vị trí |
+| DELETE | `/api/admin/courses/:id` | **409** nếu đã có học viên ghi danh |
+
+### Chặng / phần / bài
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| POST | `/api/admin/sections` | Thêm chặng vào cuối khoá |
+| PATCH · DELETE | `/api/admin/sections/:id` | Sửa · xoá |
+| POST | `/api/admin/units` | Thêm phần vào cuối chặng |
+| PATCH · DELETE | `/api/admin/units/:id` | Sửa · xoá |
+| POST | `/api/admin/lessons` | Thêm bài vào cuối phần |
+| GET · PATCH · DELETE | `/api/admin/lessons/:id` | Xem · sửa · xoá |
+| PUT | `/api/admin/lessons/:id/exercises` | Đặt lại **toàn bộ** danh sách câu hỏi, theo thứ tự gửi lên |
+
+`position` luôn do server tính (`MAX(position) + 1`), không nhận từ client — hai người soạn cùng bấm "thêm" thì client tự đoán số thứ tự sẽ đụng `UNIQUE (parent_id, position)`.
+
+DELETE trả **409** nếu đã có học viên làm bài bên trong. Khoá ngoại để `ON DELETE CASCADE` nên xoá đi là mất luôn tiến độ của họ; bỏ xuất bản (`isPublished: false`) đạt cùng mục đích mà không phá dữ liệu.
+
+### Câu hỏi
+
+| Method | Đường dẫn | Việc |
+|---|---|---|
+| GET | `/api/admin/exercises?courseId=1&type=&q=&unusedOnly=` | Kho câu hỏi, kèm `usedIn` |
+| POST | `/api/admin/exercises` | Soạn câu mới |
+| GET | `/api/admin/exercises/:id` | Nội dung câu **kèm đáp án** |
+| PUT | `/api/admin/exercises/:id` | Ghi đè toàn bộ nội dung |
+| DELETE | `/api/admin/exercises/:id` | **409** nếu đang nằm trong bài học nào |
+| GET | `/api/admin/media` | Ảnh có sẵn, cho câu "chọn hình" |
+
+`GET /api/admin/exercises/:id` là endpoint **duy nhất** trả về đáp án đúng — ngược hẳn với mục 4 ở trên. Đó là lý do nó nằm dưới `/api/admin`.
+
+### Payload theo hình dạng bài, không theo hình dạng bảng
+
+Bảng `exercise_options` dùng chung cho cả 4 dạng, phân biệt bằng `role` và `pair_key` (xem `docs/DATABASE.md` mục 2.2). API quản trị **không** bắt người soạn tự điền những cột đó — nó nhận payload theo đúng cách người soạn nghĩ, rồi `src/lib/adminContent.ts` khai triển ra các hàng option:
+
+```jsonc
+// word_bank — server tách câu thành từng thẻ, thứ tự mảng CHÍNH LÀ đáp án
+{ "type": "word_bank", "courseId": 1,
+  "promptText": "Tôi thích táo",
+  "tokens": ["I", "like", "apples"],
+  "distractors": ["banana", "eat"] }
+
+// matching_pairs — server tự sinh pair_key cho từng cặp
+{ "type": "matching_pairs", "courseId": 1,
+  "pairs": [{ "left": "rice", "right": "cơm" }, { "left": "fish", "right": "cá" },
+            { "left": "soup", "right": "canh" }] }
+
+// picture_selection
+{ "type": "picture_selection", "courseId": 1, "promptText": "quả táo",
+  "choices": [{ "label": "apple", "imageAssetId": 1, "isCorrect": true },
+              { "label": "banana", "imageAssetId": 2, "isCorrect": false }] }
+
+// fill_blank — promptText bắt buộc chứa "___"
+{ "type": "fill_blank", "courseId": 1, "promptText": "She ___ my sister.",
+  "choices": [{ "label": "is", "isCorrect": true }, { "label": "am", "isCorrect": false }] }
+```
+
+Cột `grader` **không** cho chọn: mỗi dạng bài chỉ có đúng một cách chấm (`word_bank` → `token_order`, `matching_pairs` → `set_match`, hai dạng còn lại → `choice`). Cho chọn tự do chỉ sinh ra tổ hợp không bao giờ chấm đúng.
+
+### Những gì bị từ chối (422)
+
+Ràng buộc của MySQL không bắt được các lỗi này, nhưng chúng làm người học kẹt giữa bài:
+
+- `fill_blank` / `picture_selection` không có **đúng một** đáp án đúng
+- `fill_blank` thiếu dấu `___` trong đề bài
+- `word_bank` có hai thẻ trùng chữ — chấm bài so theo *id* của thẻ, nên người học bấm đúng vẫn bị chấm sai
+- `matching_pairs` ít hơn 3 hoặc nhiều hơn 6 cặp
+- `picture_selection` có lựa chọn thiếu ảnh
+- gắn cùng một câu hai lần vào một bài, hoặc gắn câu của khoá học khác
+
+Kiểm chứng bằng `npm run smoke:admin` — 56 assert, chạy hết vòng đời: tạo khoá → soạn 4 dạng bài → gắn vào bài → xuất bản → **học viên làm và được chấm đúng cả 4 câu**. Bước cuối là phép thử quyết định: nếu `adminContent.ts` sinh sai `role` hoặc `pair_key`, câu đó sẽ bị chấm SAI.
+
+---
+
+## 8. Cấu trúc mã nguồn
 
 ```
 src/lib/db.ts            pool mysql2, query/transaction/callProcedure
@@ -261,8 +369,14 @@ src/lib/learning.ts      kiểm tra mở khoá, dựng learning path, đếm ti�
 src/lib/hearts.ts        đồng bộ tim lười, trừ tim, đếm ngược
 src/lib/config.ts        đọc app_config (cache 60s)
 src/lib/datetime.ts      ngày theo múi giờ người học
-src/lib/validation.ts    schema zod cho mọi endpoint
-scripts/smoke-api.mjs    test end-to-end 65 assert
+src/lib/validation.ts    schema zod cho endpoint học viên
+src/lib/adminValidation.ts schema zod cho khu quản trị
+src/lib/adminContent.ts  khai triển payload soạn bài -> hàng exercise_options
+src/lib/adminTree.ts     đọc cây chặng/phần/bài bằng một truy vấn
+src/lib/adminMedia.ts    danh sách ảnh cho câu "chọn hình"
+scripts/smoke-api.mjs    test end-to-end 66 assert (luồng học viên)
+scripts/smoke-admin.mjs  test end-to-end 56 assert (luồng quản trị)
+scripts/set-role.mjs     cấp/thu hồi quyền soạn nội dung
 ```
 
 ### Ba điểm kỹ thuật đáng lưu ý
@@ -275,9 +389,8 @@ scripts/smoke-api.mjs    test end-to-end 65 assert
 
 ---
 
-## 8. Việc còn lại
+## 9. Việc còn lại
 
-- **Giao diện React** — toàn bộ `/learn`, `/lesson/[id]`, header, footer phản hồi xanh/đỏ.
-- **Ảnh và audio thật** — seed đang trỏ tới `img/vocab/apple.webp`… trong `/public/media/`, chưa có file.
 - **Giới hạn tần suất** (rate limit) cho `/api/auth/login` và `/api/auth/register` trước khi lên production.
-- **Nội dung học** — hiện chỉ có 1 unit, 3 bài, 6 câu hỏi mẫu.
+- **Tải ảnh lên** — hiện chỉ chọn được ảnh đã có sẵn trong `public/media/`; thêm ảnh mới vẫn phải chèn tay vào `media_assets`.
+- **Nhật ký thao tác quản trị** — chưa ghi lại ai sửa gì lúc nào.

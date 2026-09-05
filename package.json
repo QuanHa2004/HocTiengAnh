@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "db:setup": "node scripts/db-setup.mjs",
     "db:reset": "node scripts/db-setup.mjs --reset",
-    "seed:demo": "node scripts/seed-demo-user.mjs"
+    "seed:demo": "node scripts/seed-demo-user.mjs",
+    "role": "node scripts/set-role.mjs",
+    "smoke:admin": "node scripts/smoke-admin.mjs"
   },
   "dependencies": {
     "mysql2": "^3.24.3",
