@@ -59,7 +59,7 @@ erDiagram
 
 ---
 
-## 2. Sáu quyết định thiết kế đáng chú ý
+## 2. Bảy quyết định thiết kế đáng chú ý
 
 ### 2.1. Câu hỏi là một *pool*, không thuộc sở hữu của bài học
 
@@ -155,6 +155,20 @@ Thêm giá trị vào **cuối** danh sách ENUM là thao tác tức thì, khôn
 **Tài khoản quản trị được tạo lúc dựng database**, không phải bằng SQL: `scripts/seed-admin.mjs` chạy ngay sau các file schema và seed, tạo `admin` / `123456`. Không làm bằng SQL được vì `password_hash` cần scrypt — MySQL không có hàm đó.
 
 Ngoài tài khoản này, mọi tài khoản đăng ký qua form đều là `learner`; đổi quyền phải qua `npm run role -- <tài-khoản> admin`. Cả hai đường đều buộc phải có quyền truy cập database. Không mở endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
+
+---
+
+### 2.7. `media_assets.checksum` — khử trùng lặp ảnh
+
+```sql
+checksum CHAR(64) NULL COMMENT 'SHA-256 de khu trung lap khi upload'
+```
+
+Cột này nằm trong schema từ đầu nhưng để trống cho tới khi có chức năng tải ảnh. Giờ nó làm hai việc cùng lúc: mã băm vừa là **tên file** trên đĩa, vừa là **khoá tra trùng**.
+
+Lấy mã băm làm tên file có ba cái lợi gộp lại: tên do server sinh nên không dùng được để leo thư mục, hai ảnh giống hệt nhau tự nhiên trỏ về cùng một file, và tra trùng chỉ là một lần đọc chỉ mục thay vì so từng byte.
+
+Ảnh có sẵn từ `db/seed` để `checksum = NULL` — chúng không đi qua đường tải lên, và `NULL` trong MySQL không bằng `NULL` nên không bao giờ va vào nhau.
 
 ---
 

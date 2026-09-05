@@ -128,6 +128,7 @@ npm run role -- demo learner   # thu hồi
 | `npm run role` | Xem hoặc đổi quyền tài khoản: `npm run role -- demo admin` |
 | `npm run smoke` | Test 66 điểm trên API học viên (cần server đang chạy) |
 | `npm run smoke:admin` | Test 56 điểm trên API quản trị (cần server đang chạy) |
+| `npm run smoke:upload` | Test 37 điểm trên chức năng tải ảnh (cần server đang chạy) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | ESLint |
 
@@ -150,6 +151,8 @@ npm start          # http://localhost:3000
 Trước khi đưa lên máy chủ thật, xem mục "Việc còn lại" ở cuối `docs/API.md` — đặc biệt là **rate limit cho `/api/auth/login` và `/api/auth/register`**.
 
 Nếu deploy serverless (Vercel), giảm `DB_POOL_SIZE` xuống 5 hoặc dùng proxy kết nối, nếu không số kết nối MySQL sẽ bị bung.
+
+**Ảnh tải lên được ghi thẳng xuống `public/media/upload/` trên đĩa máy chủ.** Cách này chạy tốt trên VPS hay container có ổ đĩa gắn kèm, nhưng **không dùng được trên nền serverless** — hệ thống file ở đó chỉ đọc và biến mất sau mỗi lần khởi động. Muốn deploy serverless thì phải chuyển sang S3/R2 trước; chỉ cần thay phần ghi file trong `src/lib/adminMedia.ts`, vì `storage_key` không chứa tên miền nên dữ liệu giữ nguyên.
 
 ---
 
@@ -203,6 +206,7 @@ scripts/
   set-role.mjs     cấp/thu hồi quyền soạn nội dung
   smoke-api.mjs    test end-to-end 66 điểm (luồng học viên)
   smoke-admin.mjs  test end-to-end 56 điểm (luồng quản trị)
+  smoke-upload.mjs test end-to-end 37 điểm (tải ảnh lên)
 src/
   app/api/         20 route handler cho học viên
   app/api/admin/   10 route handler soạn nội dung (chặn bằng requireEditor)
@@ -212,7 +216,8 @@ src/
   app/admin/       khu soạn nội dung, layout tự chặn quyền
   components/      giao diện học viên + components/admin/
   lib/             db, auth, chấm bài, tim, streak, soạn nội dung
-public/media/      ảnh minh hoạ SVG
+public/media/      ảnh minh hoạ SVG có sẵn trong repo
+  upload/          ảnh người soạn tải lên (không đưa vào git)
 ```
 
 Đọc thêm: [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)

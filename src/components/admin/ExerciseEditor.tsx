@@ -12,13 +12,10 @@ import {
   TextInput,
   TYPE_LABELS,
 } from "@/components/admin/ui";
+import { MediaPicker, type MediaOption } from "@/components/admin/MediaPicker";
 import { api, ApiClientError } from "@/lib/client/api";
 
-export interface MediaOption {
-  id: number;
-  url: string;
-  altText: string | null;
-}
+export type { MediaOption };
 
 export type ExerciseType = "word_bank" | "matching_pairs" | "picture_selection" | "fill_blank";
 
@@ -98,6 +95,10 @@ export function ExerciseEditor({
       { label: "", imageAssetId: media[0]?.id ?? 0, isCorrect: false },
     ],
   );
+
+  // Danh sách ảnh giữ ở đây chứ không ở từng ô: ảnh vừa tải lên cho ô này
+  // thường được chọn lại ngay cho ô khác của cùng câu hỏi.
+  const [mediaList, setMediaList] = useState(media);
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -346,25 +347,19 @@ export function ExerciseEditor({
                     />
 
                     {type === "picture_selection" && (
-                      <>
-                        <Select
-                          value={choice.imageAssetId}
-                          onChange={(e) => setChoice(i, { imageAssetId: Number(e.target.value) })}
-                          className="max-w-[14rem]"
-                        >
-                          {media.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.altText ?? m.url}
-                            </option>
-                          ))}
-                        </Select>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- ảnh SVG tĩnh trong public/, không cần tối ưu */}
-                        <img
-                          src={media.find((m) => m.id === choice.imageAssetId)?.url ?? ""}
-                          alt=""
-                          className="h-10 w-10 shrink-0 rounded-lg border-2 border-line object-contain"
-                        />
-                      </>
+                      <MediaPicker
+                        media={mediaList}
+                        value={choice.imageAssetId}
+                        defaultAltText={choice.label}
+                        onChange={(imageAssetId) => setChoice(i, { imageAssetId })}
+                        onUploaded={(asset) =>
+                          setMediaList((prev) =>
+                            // Tải lại đúng ảnh cũ thì server trả về hàng cũ —
+                            // đừng thêm lần thứ hai vào danh sách.
+                            prev.some((m) => m.id === asset.id) ? prev : [asset, ...prev],
+                          )
+                        }
+                      />
                     )}
 
                     <button

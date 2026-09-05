@@ -118,6 +118,21 @@ Cùng lý do, đáp án được báo lên component cha **ngay trong handler b�
 
 **Form hỏi theo cách người soạn nghĩ.** Với câu xếp câu, người soạn gõ nguyên câu `I am a student`; server mới tách thành 4 hàng `exercise_options` đúng thứ tự. Bắt họ tự nhập từng thẻ kèm `role` và `position` thì chỉ cần một ô sai là câu hỏi không thể trả lời đúng — mà lỗi đó chỉ lộ ra khi có học viên kẹt giữa bài.
 
+### Chọn ảnh cho câu "chọn hình"
+
+Mỗi ô lựa chọn là một nút hình vuông hiện ảnh đang chọn; bấm vào mở hộp thoại có lưới ảnh, ô tìm kiếm và nút **Tải ảnh lên**.
+
+**Danh sách ảnh do `ExerciseEditor` giữ, không phải mỗi ô giữ một bản.** Một câu hỏi có tới 4 ô ảnh, mà ảnh vừa tải lên cho ô này thường được dùng lại ngay cho ô khác — nếu mỗi ô giữ danh sách riêng thì ảnh mới chỉ hiện ở đúng một chỗ.
+
+Hai chi tiết nhỏ nhưng hay bị bỏ sót:
+
+- **Xoá `input.value` sau khi chọn file.** Không xoá thì chọn lại đúng file vừa rồi sẽ không kích hoạt `onChange` — người dùng sửa lỗi xong tải lại thấy giao diện im lặng.
+- **Chú thích ảnh mặc định** lấy theo nhãn của lựa chọn đang soạn, không có thì lấy tên file. Để trống hẳn sẽ tạo ra một ảnh không có mô tả cho trình đọc màn hình.
+
+Upload gọi `fetch` trực tiếp chứ không qua `api()`: helper đó đặt cứng `content-type: application/json`, còn `multipart/form-data` cần trình duyệt tự sinh header kèm `boundary`.
+
+---
+
 ### Cảnh báo hiện ngay trên giao diện
 
 Ba trạng thái làm hỏng trải nghiệm học nhưng database vẫn cho phép, nên phải nhìn thấy được:
@@ -153,6 +168,7 @@ src/components/
   admin/CourseTree.tsx        cây chặng/phần/bài, sửa tại chỗ
   admin/ExerciseEditor.tsx    form soạn bài cho cả 4 dạng
   admin/LessonExercises.tsx   chọn và sắp thứ tự câu hỏi trong bài
+  admin/MediaPicker.tsx       lưới ảnh + tải ảnh lên, dùng trong câu chọn hình
   admin/CourseCreator.tsx, ExerciseDangerZone.tsx
 src/lib/client/
   api.ts                      fetch + ApiClientError (bắt lỗi theo `code`)
@@ -165,7 +181,6 @@ src/lib/client/
 
 - **Nội dung học**: 2 chặng, 7 phần, 27 bài, 100 câu hỏi.
 - **Ảnh minh hoạ**: 21 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc). Thêm câu chọn ảnh cho chủ đề mới thì cần vẽ thêm.
-- **Tải ảnh lên từ giao diện** — hiện chỉ chọn được ảnh đã có trong `public/media/`.
 - **Kéo thả để sắp thứ tự** — hiện dùng nút ↑ ↓, đủ dùng nhưng chậm khi bài dài.
 - **Nút chuyển nền sáng/tối thủ công** — cột `user_settings.theme` và API `PATCH /api/me/settings` đã sẵn sàng, chỉ thiếu phần giao diện.
 - **Rate limit** cho `/api/auth/login` và `/api/auth/register` trước khi lên production.

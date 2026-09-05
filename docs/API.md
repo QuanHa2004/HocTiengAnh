@@ -313,7 +313,9 @@ DELETE trả **409** nếu đã có học viên làm bài bên trong. Khoá ngo�
 | GET | `/api/admin/exercises/:id` | Nội dung câu **kèm đáp án** |
 | PUT | `/api/admin/exercises/:id` | Ghi đè toàn bộ nội dung |
 | DELETE | `/api/admin/exercises/:id` | **409** nếu đang nằm trong bài học nào |
-| GET | `/api/admin/media` | Ảnh có sẵn, cho câu "chọn hình" |
+| GET | `/api/admin/media?q=` | Danh sách ảnh cho câu "chọn hình" |
+| POST | `/api/admin/media` | **Tải ảnh lên** (multipart/form-data) |
+| DELETE | `/api/admin/media/:id` | Xoá ảnh đã tải lên |
 
 `GET /api/admin/exercises/:id` là endpoint **duy nhất** trả về đáp án đúng — ngược hẳn với mục 4 ở trên. Đó là lý do nó nằm dưới `/api/admin`.
 
@@ -344,6 +346,33 @@ Bảng `exercise_options` dùng chung cho cả 4 dạng, phân biệt bằng `ro
 ```
 
 Cột `grader` **không** cho chọn: mỗi dạng bài chỉ có đúng một cách chấm (`word_bank` → `token_order`, `matching_pairs` → `set_match`, hai dạng còn lại → `choice`). Cho chọn tự do chỉ sinh ra tổ hợp không bao giờ chấm đúng.
+
+### Tải ảnh lên
+
+`POST /api/admin/media` nhận `multipart/form-data` với trường `file` (bắt buộc) và `altText` (tuỳ chọn).
+
+| | |
+|---|---|
+| Định dạng | PNG, JPEG, GIF, WebP |
+| Kích thước file | tối đa 2 MB |
+| Cạnh ảnh | 32 – 4096 px |
+| Nơi lưu | `public/media/upload/<sha256>.<ext>` |
+
+**Định dạng được xác định từ nội dung file, không từ `file.type` hay đuôi file.** Cả hai thứ đó đều do trình duyệt gửi lên, tức là do người dùng kiểm soát; đặt tên `anh.png` cho một file HTML là đủ qua mặt việc kiểm tra đuôi. `src/lib/imageMeta.ts` đọc chữ ký nhị phân của từng định dạng — và cùng lúc lấy luôn `width`/`height` cho bảng `media_assets`. Một phép đọc, hai việc: không có kẽ hở giữa "đã kiểm tra" và "đã lưu".
+
+**Không nhận SVG.** SVG là XML, và XML đó chạy được `<script>`. Ảnh được phục vụ từ chính origin của ứng dụng (`/media/...`), nên một file SVG có script — khi ai đó mở thẳng đường dẫn ảnh — sẽ chạy trong ngữ cảnh của trang và đọc được cookie phiên. Đó là XSS lưu trữ. Vai trò `editor` cho phép thêm nội dung, không có nghĩa là cho phép chạy mã trên trình duyệt của người khác.
+
+Các file SVG trong `public/media/img/` là chuyện khác: chúng nằm trong repo và đi qua review, không phải do form nhận vào. Muốn nhận SVG tải lên thì phải làm sạch bằng thư viện chuyên dụng, hoặc phục vụ ảnh từ một origin riêng.
+
+**Tên file do server đặt, lấy từ SHA-256 của nội dung.** Tên người dùng gửi lên bị bỏ hoàn toàn — một cái tên như `../../../.env` mà được dùng để ghép đường dẫn thì ghi đè được file ngoài thư mục media. Lấy mã băm làm tên khiến cả lớp lỗi đó không tồn tại, và tiện thể **khử trùng lặp**: tải lại đúng một ảnh thì trả về `200` kèm `deduplicated: true` và id cũ, không tạo bản sao. Cột `media_assets.checksum` đã có sẵn trong schema từ đầu đúng cho việc này.
+
+`DELETE` trả **409** nếu ảnh còn được câu hỏi dùng, hoặc nếu đó là ảnh có sẵn trong repo. Khoá ngoại của `exercise_options` để `ON DELETE SET NULL`, nghĩa là xoá ảnh sẽ âm thầm biến lựa chọn thành ô trống — câu hỏi vẫn hợp lệ với database nhưng người học nhìn thấy một ô rỗng không bấm được.
+
+> **Giới hạn khi triển khai:** ảnh ghi thẳng xuống đĩa của máy chủ. Cách này chạy tốt trên VPS hay container có ổ đĩa gắn kèm, nhưng **không dùng được trên nền serverless** (Vercel, Lambda) vì hệ thống file ở đó chỉ đọc và biến mất sau mỗi lần khởi động. Đổi sang S3/R2 chỉ cần thay phần ghi file trong `src/lib/adminMedia.ts` — `storage_key` cố ý không chứa tên miền nên dữ liệu không phải sửa gì.
+
+Kiểm chứng bằng `npm run smoke:upload` — 37 assert: bốn định dạng (kể cả ba biến thể WebP), từ chối file HTML đổi tên, từ chối SVG, chặn tên file độc hại, khử trùng lặp, và xoá ảnh.
+
+---
 
 ### Những gì bị từ chối (422)
 
@@ -396,5 +425,5 @@ scripts/set-role.mjs     cấp/thu hồi quyền soạn nội dung
 ## 9. Việc còn lại
 
 - **Giới hạn tần suất** (rate limit) cho `/api/auth/login` và `/api/auth/register` trước khi lên production.
-- **Tải ảnh lên** — hiện chỉ chọn được ảnh đã có sẵn trong `public/media/`; thêm ảnh mới vẫn phải chèn tay vào `media_assets`.
+- **Lưu ảnh lên object storage** (S3/R2) — hiện ghi thẳng xuống đĩa máy chủ nên không deploy serverless được.
 - **Nhật ký thao tác quản trị** — chưa ghi lại ai sửa gì lúc nào.

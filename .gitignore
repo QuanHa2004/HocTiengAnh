@@ -42,3 +42,6 @@ next-env.d.ts
 
 # giu lai file mau (khong chua mat khau)
 !.env.example
+
+# anh do nguoi soan tai len luc chay — noi dung cuc bo, khong thuoc ma nguon
+/public/media/upload/
