@@ -1,0 +1,175 @@
+# Học Tiếng Anh
+
+Web học tiếng Anh theo mô hình Duolingo: cây bài học zigzag, tim, XP, chuỗi ngày học, 4 dạng bài tập tương tác.
+
+**Next.js 16** (App Router) · **React 19** · **TypeScript** · **Tailwind 4** · **MySQL 8**
+
+---
+
+## Yêu cầu
+
+| Phần mềm | Phiên bản | Ghi chú |
+|---|---|---|
+| Node.js | 20 trở lên | dự án đang chạy trên 22.20 |
+| MySQL | 8.0 trở lên | cần 8.0 vì dùng CHECK constraint, JSON, window function |
+
+Kiểm tra nhanh:
+
+```bash
+node -v
+mysql --version
+```
+
+---
+
+## Chạy lần đầu (4 bước)
+
+### 1. Cài thư viện
+
+```bash
+npm install
+```
+
+### 2. Khai báo kết nối MySQL
+
+Sao chép file mẫu rồi điền mật khẩu MySQL của bạn:
+
+```bash
+cp .env.example .env.local
+```
+
+```ini
+# .env.local
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=          # <- điền mật khẩu MySQL của bạn
+DB_NAME=hoctienganh
+DB_POOL_SIZE=10
+
+SESSION_TTL_DAYS=30
+NEXT_PUBLIC_MEDIA_BASE_URL=/media
+```
+
+`.env.local` đã nằm trong `.gitignore`, không bị đẩy lên git.
+
+### 3. Dựng database
+
+```bash
+npm run db:setup
+```
+
+Lệnh này chạy lần lượt 7 file trong `db/schema/` rồi 2 file trong `db/seed/`, tạo ra:
+
+```
+21 bảng, 3 view, 5 thủ tục, 100 câu hỏi mẫu
+```
+
+Kèm sẵn khoá tiếng Anh A1: **2 chặng · 7 phần · 27 bài · 100 câu hỏi** đủ cả 4 dạng bài tập.
+
+> Script tự đọc `.env.local`, không cần `mysql` trong PATH.
+
+### 4. Khởi động
+
+```bash
+npm run dev
+```
+
+Mở **http://localhost:3000** rồi bấm **Đăng ký** để tạo tài khoản.
+
+Hoặc dùng tài khoản có sẵn — mở một cửa sổ terminal khác **trong khi server đang chạy**:
+
+```bash
+npm run seed:demo      # tạo tài khoản: demo / demo12345
+```
+
+---
+
+## Các lệnh
+
+| Lệnh | Tác dụng |
+|---|---|
+| `npm run dev` | Chạy server phát triển (Turbopack), có hot reload |
+| `npm run build` | Build bản production |
+| `npm start` | Chạy bản đã build (phải `build` trước) |
+| `npm run db:setup` | Dựng database, bỏ qua thứ đã tồn tại |
+| `npm run db:reset` | **XOÁ** database rồi dựng lại từ đầu — mất hết dữ liệu người dùng |
+| `npm run seed:demo` | Tạo tài khoản demo (cần server đang chạy) |
+| `npm run smoke` | Test 65 điểm trên toàn bộ API (cần server đang chạy) |
+| `npm run typecheck` | Kiểm tra kiểu TypeScript |
+| `npm run lint` | ESLint |
+
+Kiểm tra sức khoẻ hệ thống bất cứ lúc nào:
+
+```bash
+curl http://localhost:3000/api/health
+# {"status":"healthy","database":"up","latencyMs":1}
+```
+
+---
+
+## Chạy bản production
+
+```bash
+npm run build
+npm start          # http://localhost:3000
+```
+
+Trước khi đưa lên máy chủ thật, xem mục "Việc còn lại" ở cuối `docs/API.md` — đặc biệt là **rate limit cho `/api/auth/login` và `/api/auth/register`**.
+
+Nếu deploy serverless (Vercel), giảm `DB_POOL_SIZE` xuống 5 hoặc dùng proxy kết nối, nếu không số kết nối MySQL sẽ bị bung.
+
+---
+
+## Gặp lỗi?
+
+**`Access denied for user 'root'@'localhost'`**
+Sai mật khẩu trong `.env.local`. Kiểm tra bằng: `mysql -u root -p -e "SELECT 1"`
+
+**`ECONNREFUSED 127.0.0.1:3306`**
+MySQL chưa chạy. Trên Windows: `net start MySQL80` (tên dịch vụ có thể khác).
+
+**`Port 3000 is in use` / `Another next dev server is already running`**
+Còn một server cũ đang chạy. Xem PID trong thông báo rồi dừng:
+```bash
+taskkill /PID <pid> /F        # Windows
+kill -9 <pid>                 # macOS, Linux
+```
+
+**Trang trắng hoặc lỗi lạ sau khi sửa file**
+Xoá cache build rồi chạy lại:
+```bash
+rm -rf .next && npm run dev
+```
+
+**Chữ tiếng Việt bị hỏng thành `B?n H?c Th?`**
+Không phải lỗi ứng dụng — thường do gõ lệnh `curl` có tiếng Việt trong Git Bash trên Windows. Nhập liệu qua trình duyệt luôn đúng.
+
+---
+
+## Cấu trúc thư mục
+
+```
+db/
+  schema/          7 file SQL dựng cấu trúc, chạy theo thứ tự số
+  seed/            dữ liệu tra cứu + khoá học mẫu
+  archive-full/    bản schema đầy đủ 44 bảng (gems, giải đấu, nhiệm vụ…) để mở rộng sau
+docs/
+  DATABASE.md      sơ đồ quan hệ, lý do thiết kế, truy vấn từng màn hình
+  API.md           20 endpoint, mã lỗi, luồng chấm bài
+  UI.md            hệ màu, các trang, 4 dạng bài tập
+scripts/
+  db-setup.mjs     dựng database
+  seed-demo-user.mjs
+  smoke-api.mjs    test end-to-end 65 điểm
+src/
+  app/api/         20 route handler
+  app/(auth)/      đăng nhập, đăng ký
+  app/(app)/       học, khoá học, hồ sơ — có thanh điều hướng
+  app/lesson/      màn làm bài, toàn màn hình
+  components/      29 file giao diện
+  lib/             db, auth, chấm bài, tim, streak
+public/media/      ảnh minh hoạ SVG
+```
+
+Đọc thêm: [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)

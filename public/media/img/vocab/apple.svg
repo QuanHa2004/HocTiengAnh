@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Qua tao">
+<rect width="200" height="200" rx="24" fill="#FDECEB"/>
+<path d="M100 58c-10-10-30-12-42 0-14 14-12 44 2 66 8 13 18 22 28 22 5 0 8-2 12-2s7 2 12 2c10 0 20-9 28-22 14-22 16-52 2-66-12-12-32-10-42 0Z" fill="#E8564F"/>
+<path d="M100 58c-8-8-22-11-33-4 9 20 22 30 33 32 11-2 24-12 33-32-11-7-25-4-33 4Z" fill="#F2726C" opacity=".65"/>
+<path d="M100 56c0-12 3-22 10-28" stroke="#7A5230" stroke-width="7" stroke-linecap="round" fill="none"/>
+<path d="M110 36c10-10 24-10 30-4-4 12-18 18-30 10Z" fill="#56C02B"/>
+</svg>

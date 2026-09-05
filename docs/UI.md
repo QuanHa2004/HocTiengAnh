@@ -1,0 +1,134 @@
+# Giao diện
+
+Next.js 16 App Router + React 19 + Tailwind 4. 8 trang, 29 file `.tsx`.
+
+```bash
+npm run dev     # http://localhost:3000
+```
+
+Tài khoản dùng thử có sẵn: **demo / demo12345**
+
+---
+
+## 1. Hệ màu
+
+Toàn bộ màu nằm trong `src/app/globals.css`, khai báo một lần ở `:root` và ghi đè cho nền tối. Không có mã hex nào rải rác trong component — mọi chỗ đều gọi qua token (`bg-surface`, `text-ink`, `border-line`…).
+
+Bốn nguyên tắc chọn màu để nhìn lâu không mỏi:
+
+| Nguyên tắc | Thực hiện |
+|---|---|
+| Không dùng trắng tinh làm nền | `--canvas: #f7f9fb` — hơi ngả xanh, giảm chói |
+| Không dùng đen tuyền làm chữ | `--ink: #2e3d47` — xám xanh đậm, tương phản dịu hơn |
+| Xanh lá bớt neon so với Duolingo gốc | `#56c02b` thay vì `#58cc02` |
+| Nền phản hồi dùng màu nhạt, không dùng màu đậm | sai → `--danger-soft`, không phải đỏ nguyên bản tràn màn hình |
+
+Bảng màu ngữ nghĩa: `primary` (xanh lá — hành động chính, đúng), `info` (xanh dương — hành động phụ, đang chọn), `danger` (đỏ — tim, sai), `streak` (cam), `xp` (vàng), `locked` (xám).
+
+**Nền tối tự động** theo `prefers-color-scheme`, không cần nút bật/tắt: cùng bộ token, chỉ đổi giá trị. Bảng `user_settings` đã có cột `theme` cho nút chuyển thủ công sau này.
+
+Ngoài ra: `prefers-reduced-motion` được tôn trọng (tắt hết animation), viền focus rõ cho người dùng bàn phím, và font **Nunito** với subset `vietnamese` để dấu tiếng Việt không rơi về font hệ thống.
+
+---
+
+## 2. Các trang
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `/` | Chuyển hướng: đã đăng nhập → `/learn`, chưa → `/login` |
+| `/login`, `/register` | Form trong thẻ bo tròn, linh vật cú, hai mảng màu mờ làm nền |
+| `/learn` | Dải mục tiêu + cây bài học zigzag |
+| `/lesson/[id]` | Màn làm bài toàn màn hình |
+| `/practice` | Bài luyện tập hồi tim (dùng lại bộ điều phối của bài học) |
+| `/courses` | Chọn khoá học, có thanh tiến độ từng khoá |
+| `/profile` | Thống kê, chọn mục tiêu ngày, hoạt động gần đây |
+
+**Điều hướng** (`NavRail`): màn hình lớn là cột dọc cố định bên trái; màn hình nhỏ là thanh tab dưới đáy, trong tầm ngón tay cái. Cùng một danh sách link, hai cách hiển thị.
+
+**Màn làm bài nằm NGOÀI khung `(app)`** nên không có thanh điều hướng — đang học thì không nên có gì để bấm ra ngoài.
+
+---
+
+## 3. Cây bài học `/learn`
+
+- Node lệch ngang theo chu kỳ 8 bước (`[0, 44, 68, 44, 0, -44, -68, -44]`) tạo đường zigzag mềm.
+- Node có viền đáy dày 6px làm bóng; bấm thì tụt xuống và bóng biến mất.
+- Ba trạng thái: **đã xong** (dấu tích, xanh lá) · **đang mở** (ngôi sao + bong bóng "BẮT ĐẦU" nảy + vòng sáng) · **bị khoá** (ổ khoá, xám, `disabled`). Bài kiểm tra phần dùng màu vàng và icon cúp.
+- Bấm node mở popup xác nhận thay vì nhảy thẳng vào bài: tránh vào nhầm khi lỡ chạm trên điện thoại.
+- Banner mỗi phần lấy màu từ cột `units.color_hex` — biên tập viên đổi màu trong DB là giao diện đổi theo.
+
+Dải phía trên gồm ba thẻ: vòng tròn tiến độ mục tiêu ngày, chuỗi ngày học, và lối vào luyện tập. **Khi hết tim, thẻ luyện tập chuyển sang đỏ và đổi chữ thành "Hồi tim ngay"** — đó là lối thoát duy nhất nên nó phải nổi bật đúng lúc người học cần.
+
+---
+
+## 4. Màn làm bài
+
+Bố cục ba tầng: thanh tiến độ dính trên đỉnh (nút ✕ + progress bar + số tim) → khu vực câu hỏi → thanh phản hồi dính đáy.
+
+**Thanh phản hồi** có ba trạng thái: nút "Kiểm tra" xám khi chưa chọn → sáng xanh khi đã chọn → sau khi kiểm tra thì cả khung đổi màu, hiện đáp án đúng và giải thích, nút thành "Tiếp tục".
+
+**Âm thanh tổng hợp bằng Web Audio API** (`src/lib/client/sound.ts`) — không có file mp3 nào. Tiếng đúng là hai nốt sine đi lên, tiếng sai là hai nốt trầm đi xuống, hoàn thành bài là bốn nốt. Tự sinh thì không tốn request, không có độ trễ tải.
+
+**Phát âm bằng Web Speech API** — nút loa đọc từ tiếng Anh bằng giọng có sẵn của trình duyệt. Không cần thu âm, và đọc được bất kỳ từ nào thêm vào sau này.
+
+### Bốn dạng bài
+
+| Dạng | Tương tác |
+|---|---|
+| **Xếp từ** | Bấm thẻ ở kho để đưa lên dòng trả lời, bấm thẻ trên dòng để trả về. Không dùng kéo–thả: chạm chính xác hơn trên điện thoại và dùng được bằng bàn phím. Ô trống của thẻ đã dùng vẫn giữ chỗ nên bố cục không nhảy. |
+| **Nối cặp** | Bấm ô trái rồi ô phải để tạo cặp; cả hai đổi màu và mang chung số thứ tự. Bấm lại để tháo. |
+| **Chọn ảnh** | Lưới 2 cột (điện thoại) / 4 cột (màn rộng), ảnh SVG thật trong `public/media/img/vocab/`. |
+| **Điền từ** | Chỗ trống trong câu được thay bằng chính từ đang chọn, để đọc được cả câu hoàn chỉnh trước khi kiểm tra. |
+
+> **Nối cặp không báo đúng/sai từng cặp ngay như Duolingo.** Làm vậy đòi hỏi client biết đáp án, mà payload gửi xuống đã bỏ `pair_key` đi rồi. Cả bảng được chấm một lần khi bấm "Kiểm tra" — đây là đánh đổi có chủ đích giữa cảm giác tức thì và việc không rò rỉ đáp án.
+
+### Vòng lặp làm bài
+
+Câu trả lời **sai được đẩy xuống cuối hàng đợi** để làm lại. Bài chỉ kết thúc khi mọi câu đều đã đúng ít nhất một lần — khớp đúng với ràng buộc mà `/api/sessions/:id/complete` kiểm tra ở server.
+
+Hết tim giữa chừng → server đánh dấu phiên `failed`, giao diện chuyển sang màn hình "Bạn đã hết tim" với lối đi thẳng sang luyện tập.
+
+---
+
+## 5. Hai chi tiết React đáng lưu ý
+
+**Dọn trạng thái bằng `key`, không bằng `useEffect`.** Khi sang câu mới, các component bài tập được React dựng lại nhờ `key={current.id}` thay vì tự reset trong effect. ESLint của React Compiler trong Next 16 chặn pattern `setState` trong effect body, và đây là cách đúng: không có render thừa, không có nhấp nháy một frame với trạng thái cũ.
+
+Cùng lý do, đáp án được báo lên component cha **ngay trong handler bấm** chứ không qua effect theo dõi state.
+
+**Bộ đếm ngược hồi tim không polling.** Server trả về `secondsToNextHeart` đã tính sẵn; client chỉ đếm lùi bằng `setInterval` và tự dừng khi đủ tim. `TopBar` mang `key` theo mốc hồi tim nên khi server trả số mới thì component được dựng lại với giá trị đúng.
+
+---
+
+## 6. Cấu trúc
+
+```
+src/app/
+  layout.tsx                  font Nunito + globals
+  page.tsx                    chuyển hướng
+  (auth)/                     login, register — layout riêng, chặn nếu đã đăng nhập
+  (app)/                      learn, courses, profile — có NavRail + TopBar
+  lesson/[lessonId]/          toàn màn hình, ngoài khung (app)
+  practice/
+src/components/
+  Icons.tsx                   12 icon SVG inline, đổi màu theo currentColor
+  Mascot.tsx                  linh vật cú, 4 biểu cảm dùng chung một thân
+  ui/Button.tsx               nút 3D, 5 biến thể
+  app/NavRail.tsx, TopBar.tsx
+  learn/GoalStrip.tsx, LearnPath.tsx
+  lesson/LessonRunner.tsx     bộ điều phối buổi học
+  lesson/FeedbackFooter.tsx, LessonComplete.tsx, SpeakButton.tsx
+  lesson/exercises/           WordBank, MatchingPairs, PictureSelection, FillBlank
+src/lib/client/
+  api.ts                      fetch + ApiClientError (bắt lỗi theo `code`)
+  sound.ts                    Web Audio + Web Speech
+```
+
+---
+
+## 7. Việc còn lại
+
+- **Nội dung học**: 2 chặng, 7 phần, 27 bài, 100 câu hỏi.
+- **Ảnh minh hoạ**: 21 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc). Thêm câu chọn ảnh cho chủ đề mới thì cần vẽ thêm.
+- **Nút chuyển nền sáng/tối thủ công** — cột `user_settings.theme` và API `PATCH /api/me/settings` đã sẵn sàng, chỉ thiếu phần giao diện.
+- **Rate limit** cho `/api/auth/login` và `/api/auth/register` trước khi lên production.

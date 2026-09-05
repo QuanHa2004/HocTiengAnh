@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Qua chuoi">
+<rect width="200" height="200" rx="24" fill="#FEF6DD"/>
+<path d="M44 58c-6 44 20 88 66 92 24 2 44-8 50-20-30 6-56-4-72-24C74 88 66 70 68 52c-8-2-18 0-24 6Z" fill="#F2B705"/>
+<path d="M44 58c-6 44 20 88 66 92 8 1 16 0 22-2-40-8-66-46-64-92-8-2-18 0-24 2Z" fill="#FFD24D"/>
+<path d="M160 130c8-2 14 2 16 8-4 6-12 8-20 4" fill="#8C6A0A"/>
+<path d="M60 50c4-6 12-8 18-6" stroke="#8C6A0A" stroke-width="8" stroke-linecap="round" fill="none"/>
+</svg>

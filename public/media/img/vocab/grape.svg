@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Chum nho">
+<rect width="200" height="200" rx="24" fill="#F1ECFB"/>
+<g fill="#8B5CF6">
+<circle cx="100" cy="62" r="17"/>
+<circle cx="76" cy="88" r="17"/><circle cx="124" cy="88" r="17"/><circle cx="100" cy="92" r="17"/>
+<circle cx="62" cy="116" r="17"/><circle cx="138" cy="116" r="17"/><circle cx="100" cy="120" r="17"/>
+<circle cx="80" cy="144" r="17"/><circle cx="120" cy="144" r="17"/>
+<circle cx="100" cy="168" r="16"/>
+</g>
+<g fill="#A78BFA" opacity=".75">
+<circle cx="94" cy="56" r="6"/><circle cx="70" cy="82" r="6"/><circle cx="56" cy="110" r="6"/>
+</g>
+<path d="M100 46c0-12 4-20 12-24" stroke="#7A5230" stroke-width="7" stroke-linecap="round" fill="none"/>
+<path d="M112 24c12-6 24 0 26 8-8 8-22 6-26-8Z" fill="#56C02B"/>
+</svg>
