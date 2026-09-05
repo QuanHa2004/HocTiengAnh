@@ -9,11 +9,12 @@
     "lint": "eslint",
     "smoke": "node scripts/smoke-api.mjs",
     "typecheck": "tsc --noEmit",
-    "db:setup": "node scripts/db-setup.mjs",
-    "db:reset": "node scripts/db-setup.mjs --reset",
+    "db:setup": "node scripts/db-setup.mjs && node scripts/seed-admin.mjs",
+    "db:reset": "node scripts/db-setup.mjs --reset && node scripts/seed-admin.mjs",
     "seed:demo": "node scripts/seed-demo-user.mjs",
     "role": "node scripts/set-role.mjs",
-    "smoke:admin": "node scripts/smoke-admin.mjs"
+    "smoke:admin": "node scripts/smoke-admin.mjs",
+    "seed:admin": "node scripts/seed-admin.mjs"
   },
   "dependencies": {
     "mysql2": "^3.24.3",

@@ -67,7 +67,14 @@ Lệnh này chạy lần lượt 7 file trong `db/schema/` rồi 2 file trong `d
 
 Kèm sẵn khoá tiếng Anh A1: **2 chặng · 7 phần · 27 bài · 100 câu hỏi** đủ cả 4 dạng bài tập.
 
-> Script tự đọc `.env.local`, không cần `mysql` trong PATH.
+Lệnh này cũng tạo sẵn **tài khoản quản trị**:
+
+| | |
+|---|---|
+| Tên đăng nhập | `admin` |
+| Mật khẩu | `123456` |
+
+> Script tự đọc `.env.local`, không cần `mysql` trong PATH. Chạy lại được nhiều lần: thứ gì đã có thì bỏ qua.
 
 ### 4. Khởi động
 
@@ -75,32 +82,35 @@ Kèm sẵn khoá tiếng Anh A1: **2 chặng · 7 phần · 27 bài · 100 câu 
 npm run dev
 ```
 
-Mở **http://localhost:3000** rồi bấm **Đăng ký** để tạo tài khoản.
+Mở **http://localhost:3000** rồi đăng nhập bằng `admin` / `123456` — tài khoản này vừa học được vừa soạn được nội dung.
 
-Hoặc dùng tài khoản có sẵn — mở một cửa sổ terminal khác **trong khi server đang chạy**:
+Muốn thử góc nhìn của học viên thường thì bấm **Đăng ký**, hoặc mở một terminal khác **trong khi server đang chạy**:
 
 ```bash
-npm run seed:demo      # tạo tài khoản: demo / demo12345
+npm run seed:demo      # tạo tài khoản học viên: demo / demo12345
 ```
 
 ---
 
 ## Soạn nội dung (tuỳ chọn)
 
-Khoá tiếng Anh A1 đã có sẵn 100 câu hỏi. Muốn thêm khoá học, bài học hay câu hỏi **qua giao diện** thì cần quyền quản trị.
-
-Database vừa dựng xong thì mọi tài khoản đều là học viên — không có admin mặc định. Cấp quyền cho tài khoản của bạn:
-
-```bash
-npm run role -- demo admin     # thay "demo" bằng tên đăng nhập của bạn
-npm run role                   # xem ai đang có quyền
-```
-
-Đăng xuất rồi đăng nhập lại, mục **Soạn bài** sẽ hiện trong thanh điều hướng bên trái (chỉ trên màn hình lớn), dẫn tới **http://localhost:3000/admin**.
+Đăng nhập bằng `admin` / `123456`, mục **Soạn bài** sẽ hiện trong thanh điều hướng bên trái (chỉ trên màn hình lớn), dẫn tới **http://localhost:3000/admin**.
 
 Ở đó bạn tạo được khoá học mới, thêm chặng → phần → bài, soạn câu hỏi cả 4 dạng rồi gắn vào bài. Chi tiết ở mục 7 của [`docs/API.md`](docs/API.md).
 
+Muốn cấp quyền cho một tài khoản khác:
+
+```bash
+npm run role                   # xem ai đang có quyền
+npm run role -- demo admin     # cấp quyền cho tài khoản "demo"
+npm run role -- demo learner   # thu hồi
+```
+
+Đăng xuất rồi đăng nhập lại thì giao diện mới nhận quyền mới.
+
 > Không có endpoint "tự phong admin" — cấp quyền buộc phải qua database, để người biết đường dẫn `/admin` không tự chiếm được quyền.
+
+**Mật khẩu `123456` chỉ dành cho máy của bạn.** Nó ngắn hơn mức tối thiểu 8 ký tự mà form đăng ký bắt buộc, nên phải ghi thẳng vào database chứ không qua được API. Trước khi đưa lên máy chủ thật, đổi mật khẩu này và xem mục "Chạy bản production" bên dưới.
 
 ---
 
@@ -111,9 +121,10 @@ npm run role                   # xem ai đang có quyền
 | `npm run dev` | Chạy server phát triển (Turbopack), có hot reload |
 | `npm run build` | Build bản production |
 | `npm start` | Chạy bản đã build (phải `build` trước) |
-| `npm run db:setup` | Dựng database, bỏ qua thứ đã tồn tại |
+| `npm run db:setup` | Dựng database + tài khoản admin, bỏ qua thứ đã tồn tại |
 | `npm run db:reset` | **XOÁ** database rồi dựng lại từ đầu — mất hết dữ liệu người dùng |
-| `npm run seed:demo` | Tạo tài khoản demo (cần server đang chạy) |
+| `npm run seed:admin` | Tạo lại tài khoản `admin` / `123456`, hoặc đặt lại mật khẩu của nó |
+| `npm run seed:demo` | Tạo tài khoản học viên demo (cần server đang chạy) |
 | `npm run role` | Xem hoặc đổi quyền tài khoản: `npm run role -- demo admin` |
 | `npm run smoke` | Test 66 điểm trên API học viên (cần server đang chạy) |
 | `npm run smoke:admin` | Test 56 điểm trên API quản trị (cần server đang chạy) |
@@ -166,6 +177,9 @@ rm -rf .next && npm run dev
 **Vào `/admin` thì bị đá về trang học**
 Tài khoản chưa có quyền. Chạy `npm run role -- <tên-đăng-nhập> admin` rồi **đăng xuất và đăng nhập lại** — quyền được đọc lúc tạo phiên.
 
+**Quên mất mật khẩu `admin`**
+`npm run seed:admin` đặt lại về `123456`, không đụng tới dữ liệu học tập.
+
 **Chữ tiếng Việt bị hỏng thành `B?n H?c Th?`**
 Không phải lỗi ứng dụng — thường do gõ lệnh `curl` có tiếng Việt trong Git Bash trên Windows. Nhập liệu qua trình duyệt luôn đúng.
 
@@ -185,6 +199,7 @@ docs/
 scripts/
   db-setup.mjs     dựng database
   seed-demo-user.mjs
+  seed-admin.mjs   tài khoản admin/123456 (ghi thẳng MySQL, xem chú thích đầu file)
   set-role.mjs     cấp/thu hồi quyền soạn nội dung
   smoke-api.mjs    test end-to-end 66 điểm (luồng học viên)
   smoke-admin.mjs  test end-to-end 56 điểm (luồng quản trị)

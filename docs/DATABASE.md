@@ -152,7 +152,9 @@ ALTER TABLE users MODIFY role ENUM('learner','editor','admin','moderator')
 
 Thêm giá trị vào **cuối** danh sách ENUM là thao tác tức thì, không chép lại bảng.
 
-**Không có admin mặc định.** Database vừa dựng xong thì mọi tài khoản đều là `learner`. Cấp quyền đầu tiên phải qua `npm run role -- <tài-khoản> admin`, tức là phải có quyền truy cập database. Không mở endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
+**Tài khoản quản trị được tạo lúc dựng database**, không phải bằng SQL: `scripts/seed-admin.mjs` chạy ngay sau các file schema và seed, tạo `admin` / `123456`. Không làm bằng SQL được vì `password_hash` cần scrypt — MySQL không có hàm đó.
+
+Ngoài tài khoản này, mọi tài khoản đăng ký qua form đều là `learner`; đổi quyền phải qua `npm run role -- <tài-khoản> admin`. Cả hai đường đều buộc phải có quyền truy cập database. Không mở endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
 
 ---
 

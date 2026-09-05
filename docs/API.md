@@ -264,7 +264,9 @@ Mọi endpoint dưới `/api/admin/` đi qua `requireEditor()`: **401** nếu ch
 
 Hiện `editor` và `admin` có cùng quyền. Tách sẵn hai bậc để sau này thêm những việc chỉ admin được làm (quản lý người dùng, xoá khoá học) mà không phải đổi schema.
 
-Database vừa dựng xong thì **mọi tài khoản đều là `learner`** — không có admin mặc định. Cấp quyền đầu tiên bằng script, tức là phải có quyền truy cập database:
+`npm run db:setup` tạo sẵn một tài khoản quản trị: **`admin` / `123456`**. Ngoài nó ra, mọi tài khoản đăng ký qua form đều là `learner`.
+
+Đổi quyền của tài khoản khác:
 
 ```bash
 npm run role                      # xem ai đang có quyền
@@ -272,7 +274,9 @@ npm run role -- demo admin        # cấp quyền cho tài khoản "demo"
 npm run role -- demo learner      # thu hồi
 ```
 
-Không có endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
+Cả hai đường đều **buộc phải qua database**. Không có endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
+
+Mật khẩu `123456` ngắn hơn mức tối thiểu 8 ký tự mà `registerSchema` bắt buộc, nên `scripts/seed-admin.mjs` ghi thẳng vào MySQL thay vì gọi `/api/auth/register`. Hạ mức tối thiểu xuống chỉ để tạo một tài khoản sẽ làm yếu mật khẩu của mọi người dùng. Đổi lại, script phải nhân bản hàm băm của `src/lib/auth.ts` — nên bước cuối nó tự gọi `/api/auth/login` để chứng minh mã băm còn tương thích; lệch là báo lỗi ngay chứ không âm thầm tạo ra tài khoản không đăng nhập được.
 
 ### Khoá học
 

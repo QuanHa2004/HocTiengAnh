@@ -108,6 +108,26 @@ function splitSql(sql) {
   return statements;
 }
 
+/**
+ * Ma loi MySQL nghia la "thu nay da co roi" — chay lai db:setup tren mot
+ * database dang ton tai thi bo qua, dung cham vao du lieu dang co.
+ *
+ * KHONG dung cach bat tat ca loi: mot cau lenh sai cu phap hay sai ten cot
+ * phai dung lai ngay va bao ra, khong duoc am tham di tiep de roi database
+ * thieu mot nua so bang ma khong ai biet.
+ *
+ * Cac file seed tu lo phan cua minh bang ON DUPLICATE KEY UPDATE nen khong
+ * can co trong danh sach nay.
+ */
+const ALREADY_EXISTS = new Set([
+  1007, // ER_DB_CREATE_EXISTS      database da co
+  1050, // ER_TABLE_EXISTS_ERROR    bang hoac view da co
+  1060, // ER_DUP_FIELDNAME         cot da co
+  1061, // ER_DUP_KEYNAME           chi muc da co
+  1304, // ER_SP_ALREADY_EXISTS     thu tuc da co
+  1826, // ER_FK_DUP_NAME           khoa ngoai da co
+]);
+
 async function main() {
   const reset = process.argv.includes("--reset");
   const database = process.env.DB_NAME ?? "hoctienganh";
@@ -131,16 +151,23 @@ async function main() {
     const full = path.join(new URL(root).pathname.replace(/^\/([A-Za-z]:)/, "$1"), file);
     const sql = readFileSync(full, "utf8");
     const statements = splitSql(sql);
+    let skipped = 0;
 
     for (const statement of statements) {
       try {
         await conn.query(statement);
       } catch (error) {
+        if (ALREADY_EXISTS.has(error.errno)) {
+          skipped++;
+          continue;
+        }
         console.error(`\nLoi trong ${file}:\n${statement.slice(0, 200)}\n`);
         throw error;
       }
     }
-    console.log(`  ok  ${file}  (${statements.length} cau lenh)`);
+
+    const note = skipped > 0 ? `, bo qua ${skipped} thu da co` : "";
+    console.log(`  ok  ${file}  (${statements.length} cau lenh${note})`);
   }
 
   await conn.query(`USE \`${database}\``);
