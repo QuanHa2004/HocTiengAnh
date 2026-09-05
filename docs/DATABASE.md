@@ -59,7 +59,7 @@ erDiagram
 
 ---
 
-## 2. Bảy quyết định thiết kế đáng chú ý
+## 2. Tám quyết định thiết kế đáng chú ý
 
 ### 2.1. Câu hỏi là một *pool*, không thuộc sở hữu của bài học
 
@@ -169,6 +169,23 @@ Cột này nằm trong schema từ đầu nhưng để trống cho tới khi có
 Lấy mã băm làm tên file có ba cái lợi gộp lại: tên do server sinh nên không dùng được để leo thư mục, hai ảnh giống hệt nhau tự nhiên trỏ về cùng một file, và tra trùng chỉ là một lần đọc chỉ mục thay vì so từng byte.
 
 Ảnh có sẵn từ `db/seed` để `checksum = NULL` — chúng không đi qua đường tải lên, và `NULL` trong MySQL không bằng `NULL` nên không bao giờ va vào nhau.
+
+---
+
+### 2.8. Ràng buộc nội dung mà MySQL không thể diễn đạt
+
+Schema chặn được rất nhiều thứ, nhưng có một nhóm lỗi nó **không** bắt được — và đó lại đúng là nhóm làm người học kẹt giữa bài:
+
+- câu chọn hình hay điền từ không có, hoặc có nhiều hơn một, đáp án đúng
+- cặp nối thiếu vế trái hoặc vế phải
+- `correct_answer` lệch với thứ tự các thẻ `token`
+- `grader` không khớp dạng bài
+- hai thẻ từ **giống hệt nhau**: chấm bài so theo `exercise_options.id`, nên người học bấm đúng vẫn có thể bị chấm sai
+- ảnh khai trong `media_assets` nhưng không có file trên đĩa
+
+Tất cả đều "hợp lệ" với khoá ngoại và CHECK constraint. Vì vậy có `npm run check:content` — 17 truy vấn, mỗi truy vấn phải trả về rỗng.
+
+Một chi tiết bắt được nhờ chính bộ kiểm tra này: collation của database là `utf8mb4_0900_ai_ci`, **không phân biệt hoa thường**, nên `GROUP BY label` gộp `"The"` với `"the"`. Muốn tìm thẻ trùng y hệt phải dùng `GROUP BY BINARY label`. Phân biệt hai mức này là cần thiết: hai thẻ đọc y hệt nhau là lỗi thật, còn `"The"`/`"the"` thì người học nhìn thấy chữ hoa và phân biệt được — câu "The shop is on the left" cần đúng hai thẻ đó.
 
 ---
 

@@ -15,7 +15,8 @@
     "role": "node scripts/set-role.mjs",
     "smoke:admin": "node scripts/smoke-admin.mjs",
     "seed:admin": "node scripts/seed-admin.mjs",
-    "smoke:upload": "node scripts/smoke-upload.mjs"
+    "smoke:upload": "node scripts/smoke-upload.mjs",
+    "check:content": "node scripts/check-content.mjs"
   },
   "dependencies": {
     "mysql2": "^3.24.3",

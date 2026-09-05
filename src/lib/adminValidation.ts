@@ -115,9 +115,22 @@ const exerciseBase = {
 
 const label = z.string().trim().min(1, "Không được để trống").max(255);
 
-/** Không cho hai thẻ/lựa chọn trùng chữ: người học không phân biệt được. */
+/**
+ * Không cho hai lựa chọn trùng chữ: người học không phân biệt được.
+ * So sánh không phân biệt hoa/thường — với lựa chọn thì "Is" và "is" chỉ gây rối.
+ */
 const noDuplicates = (values: string[]) =>
   new Set(values.map((v) => v.toLowerCase())).size === values.length;
+
+/**
+ * Riêng thẻ từ của word_bank thì so sánh CÓ phân biệt hoa/thường.
+ *
+ * Hiểm hoạ thật là hai thẻ đọc y hệt nhau: chấm bài so theo id của thẻ, nên
+ * người học bấm đúng vẫn có thể bị chấm sai. Còn "The" và "the" thì người học
+ * nhìn thấy chữ hoa và phân biệt được — và câu "The shop is on the left" cần
+ * đúng hai thẻ đó. Gộp chung một luật sẽ cấm mất những câu hoàn toàn hợp lệ.
+ */
+const noExactDuplicates = (values: string[]) => new Set(values).size === values.length;
 
 const wordBankSchema = z.object({
   ...exerciseBase,
@@ -185,11 +198,11 @@ export const exerciseSchema = z
   ])
   .superRefine((input, ctx) => {
     if (input.type === "word_bank") {
-      if (!noDuplicates([...input.tokens, ...input.distractors])) {
+      if (!noExactDuplicates([...input.tokens, ...input.distractors])) {
         ctx.addIssue({
           code: "custom",
           path: ["tokens"],
-          message: "Các thẻ từ không được trùng nhau (kể cả thẻ nhiễu)",
+          message: "Hai thẻ từ không được giống hệt nhau (kể cả thẻ nhiễu)",
         });
       }
     }

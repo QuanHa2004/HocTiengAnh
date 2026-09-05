@@ -59,13 +59,19 @@ NEXT_PUBLIC_MEDIA_BASE_URL=/media
 npm run db:setup
 ```
 
-Lệnh này chạy lần lượt 7 file trong `db/schema/` rồi 2 file trong `db/seed/`, tạo ra:
+Lệnh này chạy lần lượt 7 file trong `db/schema/` rồi 3 file trong `db/seed/`, tạo ra:
 
 ```
-21 bảng, 3 view, 5 thủ tục, 100 câu hỏi mẫu
+21 bảng, 3 view, 5 thủ tục, 220 câu hỏi mẫu
 ```
 
-Kèm sẵn khoá tiếng Anh A1: **2 chặng · 7 phần · 27 bài · 100 câu hỏi** đủ cả 4 dạng bài tập.
+Kèm sẵn **3 khoá học**, tổng **6 chặng · 17 phần · 57 bài · 220 câu hỏi**, đủ cả 4 dạng bài tập:
+
+| Khoá | Nội dung | Quy mô |
+|---|---|---|
+| Tiếng Anh cho người Việt | Chào hỏi, gia đình, số đếm, màu sắc, đồ ăn | 7 phần · 27 bài · 100 câu |
+| Tiếng Anh A2 — Giao tiếp hằng ngày | Thói quen, giờ giấc, nhà hàng, mua sắm, thời tiết | 5 phần · 15 bài · 60 câu |
+| Tiếng Anh B1 — Công việc & Du lịch | Văn phòng, email, họp, sân bay, khách sạn | 5 phần · 15 bài · 60 câu |
 
 Lệnh này cũng tạo sẵn **tài khoản quản trị**:
 
@@ -129,6 +135,7 @@ npm run role -- demo learner   # thu hồi
 | `npm run smoke` | Test 66 điểm trên API học viên (cần server đang chạy) |
 | `npm run smoke:admin` | Test 56 điểm trên API quản trị (cần server đang chạy) |
 | `npm run smoke:upload` | Test 37 điểm trên chức năng tải ảnh (cần server đang chạy) |
+| `npm run check:content` | Kiểm tra tính toàn vẹn nội dung học (chỉ cần database) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | ESLint |
 
@@ -193,7 +200,7 @@ Không phải lỗi ứng dụng — thường do gõ lệnh `curl` có tiếng 
 ```
 db/
   schema/          7 file SQL dựng cấu trúc, chạy theo thứ tự số
-  seed/            dữ liệu tra cứu + khoá học mẫu
+  seed/            01 tra cứu · 02 khoá A1 · 03 khoá A2 và B1
   archive-full/    bản schema đầy đủ 44 bảng (gems, giải đấu, nhiệm vụ…) để mở rộng sau
 docs/
   DATABASE.md      sơ đồ quan hệ, lý do thiết kế, truy vấn từng màn hình
@@ -207,6 +214,7 @@ scripts/
   smoke-api.mjs    test end-to-end 66 điểm (luồng học viên)
   smoke-admin.mjs  test end-to-end 56 điểm (luồng quản trị)
   smoke-upload.mjs test end-to-end 37 điểm (tải ảnh lên)
+  check-content.mjs kiểm tra toàn vẹn nội dung học
 src/
   app/api/         20 route handler cho học viên
   app/api/admin/   10 route handler soạn nội dung (chặn bằng requireEditor)
@@ -216,8 +224,9 @@ src/
   app/admin/       khu soạn nội dung, layout tự chặn quyền
   components/      giao diện học viên + components/admin/
   lib/             db, auth, chấm bài, tim, streak, soạn nội dung
-public/media/      ảnh minh hoạ SVG có sẵn trong repo
-  upload/          ảnh người soạn tải lên (không đưa vào git)
+public/media/img/  37 ảnh SVG có sẵn: trái cây, đồ ăn, số, màu, thời tiết,
+                   phương tiện, địa điểm, văn phòng
+public/media/upload/  ảnh người soạn tải lên (không đưa vào git)
 ```
 
 Đọc thêm: [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)

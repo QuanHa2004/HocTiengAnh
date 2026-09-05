@@ -427,3 +427,4 @@ scripts/set-role.mjs     cấp/thu hồi quyền soạn nội dung
 - **Giới hạn tần suất** (rate limit) cho `/api/auth/login` và `/api/auth/register` trước khi lên production.
 - **Lưu ảnh lên object storage** (S3/R2) — hiện ghi thẳng xuống đĩa máy chủ nên không deploy serverless được.
 - **Nhật ký thao tác quản trị** — chưa ghi lại ai sửa gì lúc nào.
+- **Nội dung** — 3 khoá (A1, A2, B1), 220 câu hỏi. Kiểm tra bằng `npm run check:content`.

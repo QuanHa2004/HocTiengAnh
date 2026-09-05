@@ -179,8 +179,8 @@ src/lib/client/
 
 ## 8. Việc còn lại
 
-- **Nội dung học**: 2 chặng, 7 phần, 27 bài, 100 câu hỏi.
-- **Ảnh minh hoạ**: 21 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc). Thêm câu chọn ảnh cho chủ đề mới thì cần vẽ thêm.
+- **Nội dung học**: 3 khoá (A1, A2, B1), 6 chặng, 17 phần, 57 bài, 220 câu hỏi.
+- **Ảnh minh hoạ**: 37 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc, thời tiết, phương tiện, địa điểm, văn phòng). Chủ đề mới cần ảnh mới — vẽ thêm, hoặc tải lên qua giao diện quản trị.
 - **Kéo thả để sắp thứ tự** — hiện dùng nút ↑ ↓, đủ dùng nhưng chậm khi bài dài.
 - **Nút chuyển nền sáng/tối thủ công** — cột `user_settings.theme` và API `PATCH /api/me/settings` đã sẵn sàng, chỉ thiếu phần giao diện.
 - **Rate limit** cho `/api/auth/login` và `/api/auth/register` trước khi lên production.

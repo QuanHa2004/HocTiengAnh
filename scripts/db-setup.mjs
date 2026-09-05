@@ -27,6 +27,7 @@ const FILES = [
   "db/schema/06_ops.sql",
   "db/seed/01_lookups.sql",
   "db/seed/02_demo_course.sql",
+  "db/seed/03_more_courses.sql",
 ];
 
 /**
