@@ -203,8 +203,9 @@ db/
   seed/            01 tra cứu · 02 khoá A1 · 03 khoá A2 và B1
   archive-full/    bản schema đầy đủ 44 bảng (gems, giải đấu, nhiệm vụ…) để mở rộng sau
 docs/
+  FLOWS.md         luồng nghiệp vụ từ đăng ký tới lúc XP được cộng
   DATABASE.md      sơ đồ quan hệ, lý do thiết kế, truy vấn từng màn hình
-  API.md           20 endpoint, mã lỗi, luồng chấm bài
+  API.md           endpoint học viên + quản trị, mã lỗi, luồng chấm bài
   UI.md            hệ màu, các trang, 4 dạng bài tập
 scripts/
   db-setup.mjs     dựng database
@@ -229,4 +230,6 @@ public/media/img/  37 ảnh SVG có sẵn: trái cây, đồ ăn, số, màu, th
 public/media/upload/  ảnh người soạn tải lên (không đưa vào git)
 ```
 
-Đọc thêm: [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)
+Đọc thêm: [`docs/FLOWS.md`](docs/FLOWS.md) · [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)
+
+Chưa quen dự án thì bắt đầu từ [`docs/FLOWS.md`](docs/FLOWS.md) — nó nối ba tài liệu kia thành các luồng có đầu có cuối.
