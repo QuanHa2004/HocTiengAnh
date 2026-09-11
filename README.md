@@ -1,8 +1,12 @@
 # Học Tiếng Anh
 
-Web học tiếng Anh theo mô hình Duolingo: cây bài học zigzag, tim, XP, chuỗi ngày học, 4 dạng bài tập tương tác.
+Web học tiếng Anh theo mô hình Duolingo: cây bài học zigzag, tim, XP, chuỗi ngày học, 4 dạng bài tập tương tác, khu soạn nội dung cho quản trị viên.
 
-**Next.js 16** (App Router) · **React 19** · **TypeScript** · **Tailwind 4** · **MySQL 8**
+| | |
+|---|---|
+| **Backend** (`backend/`) | Java 21 · Spring Boot 4 · **Spring Modulith** · Spring Security · Spring Data JPA (Hibernate) · MapStruct · Lombok |
+| **Frontend** (`frontend/`) | React 19 · TypeScript · Vite · React Router · Tailwind 4 |
+| **Database** (`db/`) | MySQL 8 |
 
 ---
 
@@ -10,62 +14,42 @@ Web học tiếng Anh theo mô hình Duolingo: cây bài học zigzag, tim, XP, 
 
 | Phần mềm | Phiên bản | Ghi chú |
 |---|---|---|
-| Node.js | 20 trở lên | dự án đang chạy trên 22.20 |
+| JDK | 21 | Maven không cần cài — dùng `./mvnw` có sẵn |
+| Node.js | 20.19 trở lên | cho frontend và các script database |
 | MySQL | 8.0 trở lên | cần 8.0 vì dùng CHECK constraint, JSON, window function |
-
-Kiểm tra nhanh:
-
-```bash
-node -v
-mysql --version
-```
 
 ---
 
-## Chạy lần đầu (4 bước)
+## Chạy lần đầu
 
-### 1. Cài thư viện
-
-```bash
-npm install
-```
-
-### 2. Khai báo kết nối MySQL
-
-Sao chép file mẫu rồi điền mật khẩu MySQL của bạn:
+### 1. Khai báo kết nối MySQL
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env.local      # rồi điền DB_PASSWORD
 ```
 
 ```ini
-# .env.local
+# .env.local — dùng chung cho backend và scripts/
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=          # <- điền mật khẩu MySQL của bạn
 DB_NAME=hoctienganh
 DB_POOL_SIZE=10
-
 SESSION_TTL_DAYS=30
-NEXT_PUBLIC_MEDIA_BASE_URL=/media
 ```
 
-`.env.local` đã nằm trong `.gitignore`, không bị đẩy lên git.
+`.env.local` đã nằm trong `.gitignore`. Spring Boot tự đọc file này (`spring.config.import` trong `application.yaml`), không cần export biến môi trường.
 
-### 3. Dựng database
+### 2. Dựng database
 
 ```bash
+cd scripts
+npm install          # chỉ cài mysql2 cho các script database/kiểm thử
 npm run db:setup
 ```
 
-Lệnh này chạy lần lượt 7 file trong `db/schema/` rồi 3 file trong `db/seed/`, tạo ra:
-
-```
-21 bảng, 3 view, 5 thủ tục, 220 câu hỏi mẫu
-```
-
-Kèm sẵn **3 khoá học**, tổng **6 chặng · 17 phần · 57 bài · 220 câu hỏi**, đủ cả 4 dạng bài tập:
+Chạy 7 file trong `db/schema/` rồi 3 file trong `db/seed/`: **21 bảng, 3 view, 3 khoá học, 57 bài, 220 câu hỏi**, và tài khoản quản trị **`admin` / `123456`**. Chạy lại được nhiều lần: thứ gì đã có thì bỏ qua.
 
 | Khoá | Nội dung | Quy mô |
 |---|---|---|
@@ -73,131 +57,162 @@ Kèm sẵn **3 khoá học**, tổng **6 chặng · 17 phần · 57 bài · 220 
 | Tiếng Anh A2 — Giao tiếp hằng ngày | Thói quen, giờ giấc, nhà hàng, mua sắm, thời tiết | 5 phần · 15 bài · 60 câu |
 | Tiếng Anh B1 — Công việc & Du lịch | Văn phòng, email, họp, sân bay, khách sạn | 5 phần · 15 bài · 60 câu |
 
-Lệnh này cũng tạo sẵn **tài khoản quản trị**:
-
-| | |
-|---|---|
-| Tên đăng nhập | `admin` |
-| Mật khẩu | `123456` |
-
-> Script tự đọc `.env.local`, không cần `mysql` trong PATH. Chạy lại được nhiều lần: thứ gì đã có thì bỏ qua.
-
-### 4. Khởi động
+### 3. Chạy backend
 
 ```bash
-npm run dev
+cd backend
+./mvnw spring-boot:run          # http://localhost:8080   (Windows: mvnw.cmd spring-boot:run)
 ```
 
-Mở **http://localhost:3000** rồi đăng nhập bằng `admin` / `123456` — tài khoản này vừa học được vừa soạn được nội dung.
-
-Muốn thử góc nhìn của học viên thường thì bấm **Đăng ký**, hoặc mở một terminal khác **trong khi server đang chạy**:
+### 4. Chạy frontend (cửa sổ terminal khác)
 
 ```bash
-npm run seed:demo      # tạo tài khoản học viên: demo / demo12345
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173
+```
+
+Mở **http://localhost:5173**, đăng nhập `admin` / `123456` — tài khoản này vừa học được vừa soạn được nội dung. Vite chuyển tiếp `/api` và `/media/upload` sang backend, nên trình duyệt chỉ thấy một origin: cookie phiên và CSRF hoạt động y như khi triển khai thật.
+
+Muốn thử góc nhìn học viên thường thì bấm **Đăng ký**, hoặc (khi backend đang chạy):
+
+```bash
+cd scripts
+npm run seed:demo               # tài khoản học viên: demo / demo12345
 ```
 
 ---
 
-## Soạn nội dung (tuỳ chọn)
+## Kiến trúc backend
 
-Đăng nhập bằng `admin` / `123456`, mục **Soạn bài** sẽ hiện trong thanh điều hướng bên trái (chỉ trên màn hình lớn), dẫn tới **http://localhost:3000/admin**.
+Spring Modulith: mỗi package con của `com.example.backend` là một **module**, bên trong chia lớp giống nhau.
 
-Ở đó bạn tạo được khoá học mới, thêm chặng → phần → bài, soạn câu hỏi cả 4 dạng rồi gắn vào bài. Chi tiết ở mục 7 của [`docs/API.md`](docs/API.md).
+```
+backend/src/main/java/com/example/backend/
+├── shared/      lỗi API dùng chung, PATCH helper, tiện ích (module OPEN)
+├── identity/    tài khoản, phiên đăng nhập, hồ sơ, cài đặt + cấu hình Spring Security
+├── media/       kho ảnh, tải ảnh lên, phục vụ /media/upload/**
+├── content/     khoá học → chặng → phần → bài → câu hỏi, toàn bộ /api/admin
+└── learning/    ghi danh, cây bài học, phiên học, chấm bài, tim, XP, streak
 
-Muốn cấp quyền cho một tài khoản khác:
-
-```bash
-npm run role                   # xem ai đang có quyền
-npm run role -- demo admin     # cấp quyền cho tài khoản "demo"
-npm run role -- demo learner   # thu hồi
+mỗi module:  controller/  dto/  entity/  mapper/  repository/  service/  (configuration/)
+             + các kiểu ở package gốc = API công khai cho module khác
 ```
 
-Đăng xuất rồi đăng nhập lại thì giao diện mới nhận quyền mới.
+```mermaid
+flowchart LR
+    learning --> content --> media
+    learning --> identity
+    learning -. "sự kiện UserRegistered,<br/>CurrentCourseChanged" .-> identity
+    identity & content & media & learning --> shared
+```
 
-> Không có endpoint "tự phong admin" — cấp quyền buộc phải qua database, để người biết đường dẫn `/admin` không tự chiếm được quyền.
+- **Ranh giới được kiểm bằng test**: `ModularityTests` gọi `ApplicationModules.verify()` — có vòng phụ thuộc, hoặc một module chạm vào `entity`/`repository`/`service` của module khác, là build hỏng.
+- **Đảo phụ thuộc thay vì vòng**: xoá khoá học cần hỏi "đã có ai học chưa" (dữ liệu của `learning`), xoá ảnh cần hỏi "câu nào đang dùng" (dữ liệu của `content`). Module cần hỏi khai báo interface (`LearnerActivityProbe`, `MediaUsageProbe`), module có dữ liệu cài đặt.
+- **Bảo mật**: cookie phiên HttpOnly (DB chỉ lưu SHA-256 của token, thu hồi được ngay), CSRF kiểu SPA (`XSRF-TOKEN` → `X-XSRF-TOKEN`), phân quyền `/api/admin/**` tập trung ở `SecurityConfig`, mật khẩu scrypt tương thích bản Node.js cũ.
+- **Tính đúng khi có tranh chấp**: chốt bài và trừ tim chạy trong `@Transactional` với `SELECT … FOR UPDATE`, chống cộng XP hai lần khi mở hai tab hoặc mạng retry.
 
-**Mật khẩu `123456` chỉ dành cho máy của bạn.** Nó ngắn hơn mức tối thiểu 8 ký tự mà form đăng ký bắt buộc, nên phải ghi thẳng vào database chứ không qua được API. Trước khi đưa lên máy chủ thật, đổi mật khẩu này và xem mục "Chạy bản production" bên dưới.
+Chi tiết: [`docs/API.md`](docs/API.md) mục 8.
 
 ---
 
 ## Các lệnh
 
+**Backend** (`cd backend`)
+
 | Lệnh | Tác dụng |
 |---|---|
-| `npm run dev` | Chạy server phát triển (Turbopack), có hot reload |
-| `npm run build` | Build bản production |
-| `npm start` | Chạy bản đã build (phải `build` trước) |
+| `./mvnw spring-boot:run` | Chạy API ở cổng 8080 |
+| `./mvnw test` | Kiểm tra ranh giới module + unit test (không cần database); sơ đồ module sinh ra ở `target/spring-modulith-docs/` |
+| `./mvnw package` | Build `target/backend-0.0.1-SNAPSHOT.jar` |
+
+**Frontend** (`cd frontend`)
+
+| Lệnh | Tác dụng |
+|---|---|
+| `npm run dev` | Dev server có hot reload, cổng 5173 |
+| `npm run build` | Kiểm tra kiểu + build ra `dist/` |
+| `npm run typecheck` · `npm run lint` | TypeScript · ESLint |
+
+**Database & kiểm thử** (`cd scripts`)
+
+| Lệnh | Tác dụng |
+|---|---|
 | `npm run db:setup` | Dựng database + tài khoản admin, bỏ qua thứ đã tồn tại |
 | `npm run db:reset` | **XOÁ** database rồi dựng lại từ đầu — mất hết dữ liệu người dùng |
-| `npm run seed:admin` | Tạo lại tài khoản `admin` / `123456`, hoặc đặt lại mật khẩu của nó |
-| `npm run seed:demo` | Tạo tài khoản học viên demo (cần server đang chạy) |
-| `npm run role` | Xem hoặc đổi quyền tài khoản: `npm run role -- demo admin` |
-| `npm run smoke` | Test 66 điểm trên API học viên (cần server đang chạy) |
-| `npm run smoke:admin` | Test 56 điểm trên API quản trị (cần server đang chạy) |
-| `npm run smoke:upload` | Test 37 điểm trên chức năng tải ảnh (cần server đang chạy) |
+| `npm run seed:admin` | Tạo lại `admin` / `123456`, hoặc đặt lại mật khẩu của nó |
+| `npm run seed:demo` | Tạo học viên `demo` / `demo12345` (cần backend đang chạy) |
+| `npm run role` | Xem hoặc đổi quyền: `npm run role -- demo admin` |
+| `npm run smoke:all` | 161 kiểm tra end-to-end trên API (cần backend đang chạy) |
+| `npm run smoke` · `smoke:admin` · `smoke:upload` | Từng bộ: học viên (68) · quản trị (56) · tải ảnh (37) |
 | `npm run check:content` | Kiểm tra tính toàn vẹn nội dung học (chỉ cần database) |
-| `npm run typecheck` | Kiểm tra kiểu TypeScript |
-| `npm run lint` | ESLint |
 
-Kiểm tra sức khoẻ hệ thống bất cứ lúc nào:
+Smoke test mặc định gọi `http://localhost:8080`; muốn đi qua proxy Vite thì đặt `API_BASE=http://localhost:5173`.
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://localhost:8080/api/health
 # {"status":"healthy","database":"up","latencyMs":1}
 ```
 
 ---
 
-## Chạy bản production
+## Soạn nội dung
+
+Đăng nhập tài khoản editor/admin, mục **Soạn bài** hiện ở thanh điều hướng bên trái (màn hình lớn), dẫn tới `/admin`: tạo khoá học, thêm chặng → phần → bài, soạn câu hỏi cả 4 dạng, tải ảnh, gắn câu vào bài.
 
 ```bash
-npm run build
-npm start          # http://localhost:3000
+cd scripts
+npm run role                   # xem ai đang có quyền
+npm run role -- demo admin     # cấp quyền cho tài khoản "demo"
+npm run role -- demo learner   # thu hồi
 ```
 
-Trước khi đưa lên máy chủ thật, xem mục "Việc còn lại" ở cuối `docs/API.md` — đặc biệt là **rate limit cho `/api/auth/login` và `/api/auth/register`**.
+Vai trò được đọc lại từ database ở **mỗi request**, nên cấp/thu hồi quyền có hiệu lực ngay, không cần đăng nhập lại. Không có endpoint "tự phong admin" — cấp quyền buộc phải qua database.
 
-Nếu deploy serverless (Vercel), giảm `DB_POOL_SIZE` xuống 5 hoặc dùng proxy kết nối, nếu không số kết nối MySQL sẽ bị bung.
+**Mật khẩu `123456` chỉ dành cho máy của bạn** — nó ngắn hơn mức tối thiểu 8 ký tự của form đăng ký nên được ghi thẳng vào database. Đổi trước khi đưa lên máy chủ thật.
 
-**Ảnh tải lên được ghi thẳng xuống `public/media/upload/` trên đĩa máy chủ.** Cách này chạy tốt trên VPS hay container có ổ đĩa gắn kèm, nhưng **không dùng được trên nền serverless** — hệ thống file ở đó chỉ đọc và biến mất sau mỗi lần khởi động. Muốn deploy serverless thì phải chuyển sang S3/R2 trước; chỉ cần thay phần ghi file trong `src/lib/adminMedia.ts`, vì `storage_key` không chứa tên miền nên dữ liệu giữ nguyên.
+---
+
+## Triển khai
+
+- **Frontend**: `npm run build` ra `frontend/dist/` (file tĩnh). Đặt sau một reverse proxy (Nginx…) cùng tên miền với backend, chuyển `/api/**` và `/media/upload/**` sang Spring Boot — giữ một origin để cookie SameSite và CSRF hoạt động mà không cần mở CORS.
+- **Backend**: đặt `SECURE_COOKIE=true` khi chạy HTTPS. Các biến khác: `PORT`, `MEDIA_BASE_URL`, `MEDIA_STORAGE_DIR`.
+- **Ảnh tải lên** ghi xuống đĩa ở `MEDIA_STORAGE_DIR/upload/` (mặc định `backend/storage/media/upload/`, không đưa vào git). Chạy tốt trên VPS/container có ổ đĩa gắn kèm; muốn dùng S3/R2 thì thay phần ghi file trong `MediaService` — `storage_key` không chứa tên miền nên dữ liệu giữ nguyên.
+- Trước khi lên production: thêm **rate limit** cho `/api/auth/login` và `/api/auth/register`.
 
 ---
 
 ## Gặp lỗi?
 
-**`Access denied for user 'root'@'localhost'`**
-Sai mật khẩu trong `.env.local`. Kiểm tra bằng: `mysql -u root -p -e "SELECT 1"`
+**`Access denied for user 'root'@'localhost'`** — sai mật khẩu trong `.env.local`. Kiểm tra: `mysql -u root -p -e "SELECT 1"`
 
-**`ECONNREFUSED 127.0.0.1:3306`**
-MySQL chưa chạy. Trên Windows: `net start MySQL80` (tên dịch vụ có thể khác).
+**`Communications link failure` / `ECONNREFUSED 127.0.0.1:3306`** — MySQL chưa chạy. Trên Windows: `net start MySQL80` (tên dịch vụ có thể khác).
 
-**`Port 3000 is in use` / `Another next dev server is already running`**
-Còn một server cũ đang chạy. Xem PID trong thông báo rồi dừng:
+**`Port 8080 was already in use`** — còn một backend cũ đang chạy. Tìm PID rồi dừng:
 ```bash
-taskkill /PID <pid> /F        # Windows
-kill -9 <pid>                 # macOS, Linux
+netstat -ano | findstr :8080 && taskkill /PID <pid> /F    # Windows
+lsof -i :8080 && kill <pid>                                  # macOS, Linux
 ```
 
-**Trang trắng hoặc lỗi lạ sau khi sửa file**
-Xoá cache build rồi chạy lại:
-```bash
-rm -rf .next && npm run dev
-```
+**Mọi POST đều trả `403` "Thieu hoac sai CSRF token"** — client không gửi header `X-XSRF-TOKEN`. Frontend tự làm việc này; nếu gọi API bằng công cụ khác, gọi một `GET` trước để nhận cookie `XSRF-TOKEN` rồi gửi lại giá trị đó qua header.
 
-**Vào `/admin` thì bị đá về trang học**
-Tài khoản chưa có quyền. Chạy `npm run role -- <tên-đăng-nhập> admin` rồi **đăng xuất và đăng nhập lại** — quyền được đọc lúc tạo phiên.
+**Frontend báo lỗi mạng ở mọi trang** — backend chưa chạy ở cổng 8080 (hoặc đặt `BACKEND_URL` khi chạy `npm run dev` nếu backend ở cổng khác).
 
-**Quên mất mật khẩu `admin`**
-`npm run seed:admin` đặt lại về `123456`, không đụng tới dữ liệu học tập.
+**Vào `/admin` thì bị đưa về trang học** — tài khoản chưa có quyền: `cd scripts && npm run role -- <tên-đăng-nhập> admin`, rồi tải lại trang.
 
-**Chữ tiếng Việt bị hỏng thành `B?n H?c Th?`**
-Không phải lỗi ứng dụng — thường do gõ lệnh `curl` có tiếng Việt trong Git Bash trên Windows. Nhập liệu qua trình duyệt luôn đúng.
+**Quên mật khẩu `admin`** — `cd scripts && npm run seed:admin` đặt lại về `123456`, không đụng dữ liệu học tập.
 
 ---
 
 ## Cấu trúc thư mục
 
 ```
+backend/           Spring Boot — xem "Kiến trúc backend" ở trên
+  src/main/resources/application.yaml
+  src/test/        ModularityTests + unit test (chấm bài, scrypt, đọc ảnh, PRNG có hạt giống)
+frontend/          React + Vite
+  src/pages/       các trang; src/layouts/ khung + chặn quyền; src/components/ giao diện
+  public/media/img/  37 ảnh SVG có sẵn
 db/
   schema/          7 file SQL dựng cấu trúc, chạy theo thứ tự số
   seed/            01 tra cứu · 02 khoá A1 · 03 khoá A2 và B1
@@ -205,31 +220,9 @@ db/
 docs/
   FLOWS.md         luồng nghiệp vụ từ đăng ký tới lúc XP được cộng
   DATABASE.md      sơ đồ quan hệ, lý do thiết kế, truy vấn từng màn hình
-  API.md           endpoint học viên + quản trị, mã lỗi, luồng chấm bài
+  API.md           endpoint học viên + quản trị, mã lỗi, kiến trúc module
   UI.md            hệ màu, các trang, 4 dạng bài tập
-scripts/
-  db-setup.mjs     dựng database
-  seed-demo-user.mjs
-  seed-admin.mjs   tài khoản admin/123456 (ghi thẳng MySQL, xem chú thích đầu file)
-  set-role.mjs     cấp/thu hồi quyền soạn nội dung
-  smoke-api.mjs    test end-to-end 66 điểm (luồng học viên)
-  smoke-admin.mjs  test end-to-end 56 điểm (luồng quản trị)
-  smoke-upload.mjs test end-to-end 37 điểm (tải ảnh lên)
-  check-content.mjs kiểm tra toàn vẹn nội dung học
-src/
-  app/api/         20 route handler cho học viên
-  app/api/admin/   10 route handler soạn nội dung (chặn bằng requireEditor)
-  app/(auth)/      đăng nhập, đăng ký
-  app/(app)/       học, khoá học, hồ sơ — có thanh điều hướng
-  app/lesson/      màn làm bài, toàn màn hình
-  app/admin/       khu soạn nội dung, layout tự chặn quyền
-  components/      giao diện học viên + components/admin/
-  lib/             db, auth, chấm bài, tim, streak, soạn nội dung
-public/media/img/  37 ảnh SVG có sẵn: trái cây, đồ ăn, số, màu, thời tiết,
-                   phương tiện, địa điểm, văn phòng
-public/media/upload/  ảnh người soạn tải lên (không đưa vào git)
+scripts/           dựng database, seed, cấp quyền, smoke test (Node.js + mysql2, có package.json riêng)
 ```
-
-Đọc thêm: [`docs/FLOWS.md`](docs/FLOWS.md) · [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/API.md`](docs/API.md) · [`docs/UI.md`](docs/UI.md)
 
 Chưa quen dự án thì bắt đầu từ [`docs/FLOWS.md`](docs/FLOWS.md) — nó nối ba tài liệu kia thành các luồng có đầu có cuối.

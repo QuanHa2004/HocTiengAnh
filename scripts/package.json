@@ -1,0 +1,22 @@
+{
+  "name": "hoctienganh-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dung database, seed, cap quyen, smoke test. Chay tu thu muc scripts/: npm run db:setup",
+  "type": "module",
+  "scripts": {
+    "db:setup": "node db-setup.mjs && node seed-admin.mjs",
+    "db:reset": "node db-setup.mjs --reset && node seed-admin.mjs",
+    "seed:admin": "node seed-admin.mjs",
+    "seed:demo": "node seed-demo-user.mjs",
+    "role": "node set-role.mjs",
+    "check:content": "node check-content.mjs",
+    "smoke": "node smoke-api.mjs",
+    "smoke:admin": "node smoke-admin.mjs",
+    "smoke:upload": "node smoke-upload.mjs",
+    "smoke:all": "node smoke-api.mjs && node smoke-admin.mjs && node smoke-upload.mjs"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.3"
+  }
+}

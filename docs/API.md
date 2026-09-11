@@ -1,22 +1,25 @@
 # API — Web học tiếng Anh
 
-Next.js 16 (App Router) + MySQL 8. Tất cả 20 endpoint đã được kiểm thử end-to-end: `npm run smoke` → **65 pass / 0 fail**.
+Spring Boot 4 (Spring Modulith, Spring Security, Spring Data JPA, MapStruct) + MySQL 8, mã nguồn ở `backend/`. Toàn bộ endpoint được kiểm thử end-to-end bằng 3 bộ smoke test: `npm run smoke:all` → **68 + 56 + 37 = 161 pass / 0 fail**.
+
+Mọi lệnh `npm run db:*`, `seed:*`, `role`, `smoke*`, `check:content` trong tài liệu này chạy trong thư mục `scripts/`.
 
 ## Chạy dự án
 
 ```bash
-npm install
-# .env.local đã có sẵn thông tin kết nối MySQL cục bộ
-npm run dev          # http://localhost:3000
+cd backend
+./mvnw spring-boot:run   # http://localhost:8080 — tự đọc ../.env.local
+./mvnw test              # kiểm tra ranh giới module + unit test, không cần database
 
-npm run typecheck    # tsc --noEmit
-npm run lint
-npm run smoke        # test toàn bộ API (cần dev server đang chạy)
+# khi backend đang chạy
+cd ../scripts
+npm run smoke:all
 ```
 
 ## Quy ước chung
 
-- Mọi request/response dùng JSON. Xác thực bằng cookie `ht_session` (httpOnly, sameSite=lax).
+- Mọi request/response dùng JSON. Xác thực bằng cookie `ht_session` (httpOnly, sameSite=lax); database chỉ lưu SHA-256 của token.
+- **CSRF**: mọi request `POST`/`PUT`/`PATCH`/`DELETE` phải gửi header `X-XSRF-TOKEN` bằng giá trị cookie `XSRF-TOKEN` (backend phát cookie này ở mọi response). Thiếu hoặc sai → `403 FORBIDDEN`. Frontend làm việc này trong `frontend/src/lib/client/api.ts`; các script trong `scripts/` dùng `scripts/lib/api-client.mjs`.
 - Lỗi luôn có dạng:
 
 ```json
@@ -62,7 +65,10 @@ Trả `{ "user": null }` với HTTP 200 khi chưa đăng nhập, để client kh
 ## 2. Khoá học & learning path
 
 ### `GET /api/courses`
-Danh sách khoá học đã xuất bản, kèm tình trạng ghi danh nếu đã đăng nhập.
+Danh sách khoá học đã xuất bản, kèm tình trạng ghi danh nếu đã đăng nhập (`enrolled`, `xpInCourse`, `lessonsCompleted`, `totalLessons`, `isCurrent`) — màn chọn khoá học chỉ cần một request. Không cần đăng nhập.
+
+### `GET /api/lessons/:lessonId`
+Tên bài và tên phần cho màn làm bài: `{ "lesson": { "id", "courseId", "title", "unitTitle", "lessonType" } }`. **404** nếu bài hoặc khoá chưa xuất bản.
 
 ### `POST /api/courses/:courseId/enroll`
 `{ "setAsCurrent": true }` — idempotent.
@@ -235,7 +241,15 @@ Endpoint được gọi nhiều nhất — mọi thứ sticky header cần:
 `secondsToNextHeart` dùng cho đồng hồ đếm ngược; `activeToday` quyết định ngọn lửa sáng hay xám.
 
 ### `PATCH /api/me`
-`displayName`, `avatarUrl`, `timezone`, `currentCourseId`, `dailyXpGoal` — gửi phần nào cập nhật phần đó.
+`displayName`, `avatarUrl`, `timezone`, `currentCourseId` — gửi phần nào cập nhật phần đó; gửi `null` là xoá giá trị, không gửi là giữ nguyên. Đổi `currentCourseId` thì ghi danh luôn (404 nếu khoá chưa xuất bản).
+
+### `PATCH /api/me/goal`
+`{ "dailyXpGoal": 10..200 }` — mục tiêu XP mỗi ngày.
+
+Tách khỏi `PATCH /api/me` vì hai thứ thuộc hai module khác nhau: hồ sơ thuộc module định danh, còn mục tiêu ngày nằm ở `user_stats` của module học tập. Module định danh không được phụ thuộc module học tập (xem mục 8).
+
+### `GET /api/me/summary`
+Số liệu tổng hợp cho trang Hồ sơ: `{ "totals": { "totalLessons", "totalExercises", "totalCorrect", "totalTimeSeconds", "perfectLessons", "longestStreak" } }`.
 
 ### `GET` / `PATCH /api/me/settings`
 `soundEffects`, `hapticFeedback`, `animations`, `theme`, `reminderEnabled`, `reminderTime`.
@@ -250,7 +264,7 @@ Lịch sử học gần đây.
 
 ## 7. API quản trị nội dung
 
-Mọi endpoint dưới `/api/admin/` đi qua `requireEditor()`: **401** nếu chưa đăng nhập, **403** nếu đăng nhập rồi nhưng `users.role` là `learner`.
+Mọi endpoint dưới `/api/admin/` bị Spring Security chặn tập trung (`hasAnyRole("EDITOR", "ADMIN")` trong `SecurityConfig`): **401** nếu chưa đăng nhập, **403** nếu đăng nhập rồi nhưng `users.role` là `learner`. Vai trò được đọc lại từ database ở mỗi request, nên cấp/thu hồi quyền có hiệu lực ngay.
 
 ### Phân quyền
 
@@ -276,7 +290,7 @@ npm run role -- demo learner      # thu hồi
 
 Cả hai đường đều **buộc phải qua database**. Không có endpoint "tự phong admin" — bất kỳ ai biết đường dẫn đó đều chiếm được quyền.
 
-Mật khẩu `123456` ngắn hơn mức tối thiểu 8 ký tự mà `registerSchema` bắt buộc, nên `scripts/seed-admin.mjs` ghi thẳng vào MySQL thay vì gọi `/api/auth/register`. Hạ mức tối thiểu xuống chỉ để tạo một tài khoản sẽ làm yếu mật khẩu của mọi người dùng. Đổi lại, script phải nhân bản hàm băm của `src/lib/auth.ts` — nên bước cuối nó tự gọi `/api/auth/login` để chứng minh mã băm còn tương thích; lệch là báo lỗi ngay chứ không âm thầm tạo ra tài khoản không đăng nhập được.
+Mật khẩu `123456` ngắn hơn mức tối thiểu 8 ký tự mà `RegisterRequest` bắt buộc, nên `scripts/seed-admin.mjs` ghi thẳng vào MySQL thay vì gọi `/api/auth/register`. Hạ mức tối thiểu xuống chỉ để tạo một tài khoản sẽ làm yếu mật khẩu của mọi người dùng. Đổi lại, script phải nhân bản hàm băm của backend (`ScryptPasswordEncoder`, cùng định dạng `scrypt$N$r$p$salt$hash` với bản Node.js cũ nên tài khoản cũ vẫn đăng nhập được) — nên bước cuối nó tự gọi `/api/auth/login` để chứng minh mã băm còn tương thích; lệch là báo lỗi ngay chứ không âm thầm tạo ra tài khoản không đăng nhập được.
 
 ### Khoá học
 
@@ -321,7 +335,7 @@ DELETE trả **409** nếu đã có học viên làm bài bên trong. Khoá ngo�
 
 ### Payload theo hình dạng bài, không theo hình dạng bảng
 
-Bảng `exercise_options` dùng chung cho cả 4 dạng, phân biệt bằng `role` và `pair_key` (xem `docs/DATABASE.md` mục 2.2). API quản trị **không** bắt người soạn tự điền những cột đó — nó nhận payload theo đúng cách người soạn nghĩ, rồi `src/lib/adminContent.ts` khai triển ra các hàng option:
+Bảng `exercise_options` dùng chung cho cả 4 dạng, phân biệt bằng `role` và `pair_key` (xem `docs/DATABASE.md` mục 2.2). API quản trị **không** bắt người soạn tự điền những cột đó — nó nhận payload theo đúng cách người soạn nghĩ, rồi `ExerciseExpander` (module content) khai triển ra các hàng option:
 
 ```jsonc
 // word_bank — server tách câu thành từng thẻ, thứ tự mảng CHÍNH LÀ đáp án
@@ -358,7 +372,7 @@ Cột `grader` **không** cho chọn: mỗi dạng bài chỉ có đúng một c
 | Cạnh ảnh | 32 – 4096 px |
 | Nơi lưu | `public/media/upload/<sha256>.<ext>` |
 
-**Định dạng được xác định từ nội dung file, không từ `file.type` hay đuôi file.** Cả hai thứ đó đều do trình duyệt gửi lên, tức là do người dùng kiểm soát; đặt tên `anh.png` cho một file HTML là đủ qua mặt việc kiểm tra đuôi. `src/lib/imageMeta.ts` đọc chữ ký nhị phân của từng định dạng — và cùng lúc lấy luôn `width`/`height` cho bảng `media_assets`. Một phép đọc, hai việc: không có kẽ hở giữa "đã kiểm tra" và "đã lưu".
+**Định dạng được xác định từ nội dung file, không từ `file.type` hay đuôi file.** Cả hai thứ đó đều do trình duyệt gửi lên, tức là do người dùng kiểm soát; đặt tên `anh.png` cho một file HTML là đủ qua mặt việc kiểm tra đuôi. `ImageInspector` (module media) đọc chữ ký nhị phân của từng định dạng — và cùng lúc lấy luôn `width`/`height` cho bảng `media_assets`. Một phép đọc, hai việc: không có kẽ hở giữa "đã kiểm tra" và "đã lưu".
 
 **Không nhận SVG.** SVG là XML, và XML đó chạy được `<script>`. Ảnh được phục vụ từ chính origin của ứng dụng (`/media/...`), nên một file SVG có script — khi ai đó mở thẳng đường dẫn ảnh — sẽ chạy trong ngữ cảnh của trang và đọc được cookie phiên. Đó là XSS lưu trữ. Vai trò `editor` cho phép thêm nội dung, không có nghĩa là cho phép chạy mã trên trình duyệt của người khác.
 
@@ -368,7 +382,7 @@ Các file SVG trong `public/media/img/` là chuyện khác: chúng nằm trong r
 
 `DELETE` trả **409** nếu ảnh còn được câu hỏi dùng, hoặc nếu đó là ảnh có sẵn trong repo. Khoá ngoại của `exercise_options` để `ON DELETE SET NULL`, nghĩa là xoá ảnh sẽ âm thầm biến lựa chọn thành ô trống — câu hỏi vẫn hợp lệ với database nhưng người học nhìn thấy một ô rỗng không bấm được.
 
-> **Giới hạn khi triển khai:** ảnh ghi thẳng xuống đĩa của máy chủ. Cách này chạy tốt trên VPS hay container có ổ đĩa gắn kèm, nhưng **không dùng được trên nền serverless** (Vercel, Lambda) vì hệ thống file ở đó chỉ đọc và biến mất sau mỗi lần khởi động. Đổi sang S3/R2 chỉ cần thay phần ghi file trong `src/lib/adminMedia.ts` — `storage_key` cố ý không chứa tên miền nên dữ liệu không phải sửa gì.
+> **Giới hạn khi triển khai:** ảnh ghi thẳng xuống đĩa của máy chủ. Cách này chạy tốt trên VPS hay container có ổ đĩa gắn kèm, nhưng **không dùng được trên nền serverless** (Vercel, Lambda) vì hệ thống file ở đó chỉ đọc và biến mất sau mỗi lần khởi động. Đổi sang S3/R2 chỉ cần thay phần ghi file trong `MediaService` (module media) — `storage_key` cố ý không chứa tên miền nên dữ liệu không phải sửa gì.
 
 Kiểm chứng bằng `npm run smoke:upload` — 37 assert: bốn định dạng (kể cả ba biến thể WebP), từ chối file HTML đổi tên, từ chối SVG, chặn tên file độc hại, khử trùng lặp, và xoá ảnh.
 
@@ -385,40 +399,45 @@ Ràng buộc của MySQL không bắt được các lỗi này, nhưng chúng l�
 - `picture_selection` có lựa chọn thiếu ảnh
 - gắn cùng một câu hai lần vào một bài, hoặc gắn câu của khoá học khác
 
-Kiểm chứng bằng `npm run smoke:admin` — 56 assert, chạy hết vòng đời: tạo khoá → soạn 4 dạng bài → gắn vào bài → xuất bản → **học viên làm và được chấm đúng cả 4 câu**. Bước cuối là phép thử quyết định: nếu `adminContent.ts` sinh sai `role` hoặc `pair_key`, câu đó sẽ bị chấm SAI.
+Kiểm chứng bằng `npm run smoke:admin` — 56 assert, chạy hết vòng đời: tạo khoá → soạn 4 dạng bài → gắn vào bài → xuất bản → **học viên làm và được chấm đúng cả 4 câu**. Bước cuối là phép thử quyết định: nếu `ExerciseExpander` sinh sai `role` hoặc `pair_key`, câu đó sẽ bị chấm SAI.
 
 ---
 
 ## 8. Cấu trúc mã nguồn
 
+Backend theo kiến trúc **Spring Modulith**: mỗi package con trực tiếp của `com.example.backend` là một module, bên trong chia lớp `controller / dto / entity / mapper / repository / service` (+ `configuration`). Module khác chỉ được dùng các kiểu ở package gốc của module (API công khai); `ModularityTests` làm hỏng build nếu có vòng phụ thuộc hoặc một module chạm vào package nội bộ của module khác.
+
 ```
-src/lib/db.ts            pool mysql2, query/transaction/callProcedure
-src/lib/auth.ts          scrypt + phiên đăng nhập (DB lưu SHA-256 của token)
-src/lib/http.ts          ApiError, wrapper route(), parseBody
-src/lib/grader.ts        5 thuật toán chấm bài
-src/lib/exercises.ts     nạp câu hỏi + LỌC SẠCH đáp án trước khi gửi client
-src/lib/sessionPayload.ts  dựng payload phiên, bốc câu cho bài luyện tập
-src/lib/learning.ts      kiểm tra mở khoá, dựng learning path, đếm tiến độ
-src/lib/hearts.ts        đồng bộ tim lười, trừ tim, đếm ngược
-src/lib/config.ts        đọc app_config (cache 60s)
-src/lib/datetime.ts      ngày theo múi giờ người học
-src/lib/validation.ts    schema zod cho endpoint học viên
-src/lib/adminValidation.ts schema zod cho khu quản trị
-src/lib/adminContent.ts  khai triển payload soạn bài -> hàng exercise_options
-src/lib/adminTree.ts     đọc cây chặng/phần/bài bằng một truy vấn
-src/lib/adminMedia.ts    danh sách ảnh cho câu "chọn hình"
-scripts/smoke-api.mjs    test end-to-end 66 assert (luồng học viên)
-scripts/smoke-admin.mjs  test end-to-end 56 assert (luồng quản trị)
-scripts/set-role.mjs     cấp/thu hồi quyền soạn nội dung
+backend/src/main/java/com/example/backend/
+  shared/     (OPEN) lỗi API + GlobalExceptionHandler, Patch/PatchReader, SeededRandom, Ulid, /api/health
+  identity/   tài khoản, phiên đăng nhập, hồ sơ, cài đặt
+              configuration/  SecurityConfig, SessionAuthenticationFilter, ScryptPasswordEncoder
+              API: CurrentUser, UserDirectory, sự kiện UserRegistered / CurrentCourseChanged
+  media/      media_assets, tải ảnh lên (ImageInspector đọc chữ ký nhị phân), phục vụ /media/upload/**
+              API: MediaApi; SPI: MediaUsageProbe (module content cài đặt)
+  content/    khoá/chặng/phần/bài/câu hỏi + toàn bộ /api/admin (trừ media)
+              ExerciseExpander: payload soạn bài <-> hàng exercise_options
+              API: ContentApi (chỉ đọc); SPI: LearnerActivityProbe (module learning cài đặt)
+  learning/   ghi danh, cây bài học, phiên học, chấm bài (AnswerGrader), lọc đáp án (ExercisePresenter),
+              tim (HeartService), chốt bài (CompletionService), chỉ số header
+```
+
+Chiều phụ thuộc: `learning → content → media`, `learning → identity`, mọi module → `shared`. Chỗ nào module "trên" cần hỏi module "dưới" (xoá khoá học: đã có ai học chưa? xoá ảnh: câu nào đang dùng?) thì module trên khai báo interface, module dưới cài đặt — không sinh vòng phụ thuộc.
+
+```
+scripts/smoke-api.mjs     test end-to-end 68 assert (luồng học viên, gồm CSRF)
+scripts/smoke-admin.mjs   test end-to-end 56 assert (luồng quản trị)
+scripts/smoke-upload.mjs  test end-to-end 37 assert (tải ảnh lên)
+scripts/set-role.mjs      cấp/thu hồi quyền soạn nội dung
 ```
 
 ### Ba điểm kỹ thuật đáng lưu ý
 
-**1. `callProcedure` phải dùng chung một kết nối.** Tham số OUT của MySQL đi qua biến phiên `@ten`, mà biến phiên gắn với *một* kết nối cụ thể. Gọi `CALL` rồi `SELECT @out` thành hai lệnh riêng trên pool thì hai lệnh có thể rơi vào hai kết nối khác nhau và `SELECT` trả về `NULL`.
+**1. Chốt bài là một transaction có khoá hàng.** Bản Node.js cũ gọi stored procedure `sp_complete_lesson`; bản Spring viết lại cùng logic trong `CompletionService` với `@Transactional` + `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`) trên hàng phiên rồi tới `user_stats`. Không gọi procedure từ Spring vì nó tự `START TRANSACTION` bên trong — MySQL sẽ âm thầm commit transaction bên ngoài. Các procedure vẫn nằm trong `db/schema/05_procedures.sql` để tham khảo.
 
-**2. Pool đặt `timezone: "Z"` và `dateStrings: ["DATE"]`.** Nếu để driver tự đổi cột `DATE` thành `Date` của JS, nó gắn 00:00 giờ máy chủ và ngày có thể lùi một đơn vị — streak sẽ tính sai.
+**2. Kết nối MySQL chạy ở UTC.** URL JDBC đặt `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`, và đồng hồ của ứng dụng (`Clock`) làm tròn tới giây — cột `TIMESTAMP` không lưu phần lẻ giây và MySQL *làm tròn* khi ghi, nên giá trị Java và database luôn trùng nhau. "Hôm nay" để tính streak vẫn theo múi giờ của người học.
 
-**3. Pool được cache ở `globalThis` trong dev.** Next.js nạp lại module mỗi lần sửa file; không cache thì mỗi lần hot-reload lại mở thêm 10 kết nối cho tới khi MySQL từ chối.
+**3. Sự kiện giữa module được nghe ĐỒNG BỘ.** `UserRegistered` dùng `@EventListener` (cùng transaction) chứ không phải `@ApplicationModuleListener` (bất đồng bộ, sau commit): hàng `user_stats` phải được tạo trong chính transaction đăng ký, nếu không sẽ có lúc tài khoản tồn tại mà không có tim.
 
 ---
 

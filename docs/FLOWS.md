@@ -4,6 +4,16 @@ Tài liệu này mô tả **hệ thống chạy như thế nào** — từ lúc 
 
 Ba tài liệu còn lại trả lời câu hỏi khác: [`DATABASE.md`](DATABASE.md) giải thích *dữ liệu được lưu ra sao*, [`API.md`](API.md) liệt kê *các endpoint*, [`UI.md`](UI.md) nói về *giao diện*. Tài liệu này nối chúng lại thành các luồng có đầu có cuối.
 
+**Về tên hàm trong tài liệu.** Backend là Spring Boot (`backend/`), chia module theo Spring Modulith. Ba stored procedure trong `db/schema/05_procedures.sql` được giữ để tham khảo, còn logic của chúng chạy trong service Java với **đúng thứ tự và phạm vi transaction**:
+
+| Stored procedure (bản cũ) | Bản Spring Boot |
+|---|---|
+| `sp_sync_hearts` | `HeartService.applyRegen()` trên hàng `user_stats` đã khoá `FOR UPDATE` |
+| `sp_lose_heart` | `HeartService.loseHeart()` |
+| `sp_complete_lesson` | `CompletionService.complete()` — một `@Transactional` chạm 5 bảng |
+
+Không gọi procedure từ Spring vì `sp_complete_lesson` tự `START TRANSACTION` bên trong, mà MySQL sẽ âm thầm commit transaction bên ngoài khi gặp lệnh đó.
+
 **Nguyên tắc bao trùm mọi luồng dưới đây:** giao diện chỉ là lớp trải nghiệm, mọi ràng buộc đều được kiểm lại ở server. Vẽ ổ khoá xám trên cây bài học không ngăn được ai gọi thẳng `POST /api/lessons/999/start`.
 
 ---
@@ -24,7 +34,7 @@ Ba tài liệu còn lại trả lời câu hỏi khác: [`DATABASE.md`](DATABASE
 | 10 | [Soạn nội dung](#10-soạn-nội-dung) | Biên tập viên |
 | 11 | [Tải ảnh lên](#11-tải-ảnh-lên) | Biên tập viên |
 
-Cuối tài liệu có [bảng bất biến](#những-điều-luôn-đúng) — các quy tắc phải luôn đúng ở mọi thời điểm, và [một sai lệch đã biết](#một-sai-lệch-đã-biết).
+Cuối tài liệu có [bảng bất biến](#những-điều-luôn-đúng) — các quy tắc phải luôn đúng ở mọi thời điểm, và [một sai lệch đã sửa](#một-sai-lệch-đã-sửa).
 
 ---
 
@@ -48,7 +58,7 @@ sequenceDiagram
     A-->>B: 201 + cookie ht_session (token gốc)
 ```
 
-**Bốn bảng phải được tạo trong cùng một transaction.** Thiếu hàng `user_stats` thì tài khoản đăng nhập được nhưng không có tim, và mọi lời gọi `sp_sync_hearts` sau đó đều rỗng — một lỗi rất khó truy vì đăng nhập vẫn thành công.
+**Bốn bảng phải được tạo trong cùng một transaction.** Thiếu hàng `user_stats` thì tài khoản đăng nhập được nhưng không có tim, và mọi lần tính tim sau đó đều không có hàng để đọc — một lỗi rất khó truy vì đăng nhập vẫn thành công.
 
 **Cookie chứa token gốc, database chỉ lưu SHA-256 của nó.** Ai đọc được bảng `auth_sessions` cũng không mạo danh được ai. Cùng một cách nghĩ với mật khẩu.
 
@@ -66,7 +76,7 @@ Học viên xem `/courses`, bấm vào một khoá → `POST /api/courses/:id/en
 
 Ghi danh là **idempotent**: `INSERT ... ON DUPLICATE KEY UPDATE is_active = 1`. Bấm hai lần không tạo hai hàng, và ghi danh lại một khoá đã bỏ thì bật lại chứ không mất tiến độ cũ.
 
-Có một đường ghi danh **ngầm**: `POST /api/lessons/:id/start` gọi `ensureEnrolled()` trước khi mở phiên. Người dùng vào thẳng đường dẫn một bài học của khoá chưa ghi danh vẫn học được, hệ thống tự ghi danh giúp. Không có bước này thì họ gặp lỗi khoá ngoại mà không hiểu vì sao.
+Có một đường ghi danh **ngầm**: `POST /api/lessons/:id/start` gọi `EnrollmentService.ensureEnrolled()` trước khi mở phiên. Người dùng vào thẳng đường dẫn một bài học của khoá chưa ghi danh vẫn học được, hệ thống tự ghi danh giúp. Không có bước này thì họ gặp lỗi khoá ngoại mà không hiểu vì sao.
 
 `users.current_course_id` là khoá đang mở, hiện ở header. Bài luyện tập dùng cột này khi client không gửi `courseId`.
 
@@ -88,11 +98,11 @@ stateDiagram-v2
     completed --> completed: học lại (giữ nguyên trạng thái)
 ```
 
-**Trạng thái node không được lưu.** Không có cột `status` nào cho "locked". `buildLearningPath()` đi một lượt theo `path_index`: node `completed` thì giữ nguyên, node chưa xong **đầu tiên** thành `active`, mọi node sau đó là `locked`. Vì vậy luôn có **đúng một** node `active`.
+**Trạng thái node không được lưu.** Không có cột `status` nào cho "locked". `CatalogService.path()` đi một lượt theo `path_index`: node `completed` thì giữ nguyên, node chưa xong **đầu tiên** thành `active`, mọi node sau đó là `locked`. Vì vậy luôn có **đúng một** node `active`.
 
 Lý do không lưu: một khoá 57 bài × 10.000 người học = 570.000 hàng "locked" không mang thông tin gì. Xem `DATABASE.md` mục 2.4.
 
-Kiểm tra thật nằm ở `assertLessonUnlocked()` trong `src/lib/learning.ts`, được `POST /api/lessons/:id/start` gọi. Trả **403 `LESSON_LOCKED`** nếu chưa tới lượt.
+Kiểm tra thật nằm ở `CatalogService.assertUnlocked()` (module learning), được `POST /api/lessons/:id/start` gọi. Trả **403 `LESSON_LOCKED`** nếu chưa tới lượt.
 
 ---
 
@@ -131,7 +141,7 @@ Rồi mới tới hai lớp chống trùng phiên:
 
 ### Câu hỏi gửi xuống trình duyệt
 
-Danh sách câu được cắt bằng `LIMIT lessons.exercise_count`. Trước khi gửi đi, `toClientExercise()` **lọc sạch đáp án**: bỏ `is_correct`, `correct_answer`, `pair_key`, và gộp `token` với `distractor` thành một mảng `chips` đã trộn — vì với dạng xếp câu, chính cột `role` là đáp án.
+Danh sách câu được cắt bằng `LIMIT lessons.exercise_count`. Trước khi gửi đi, `ExercisePresenter.toClient()` **lọc sạch đáp án**: bỏ `is_correct`, `correct_answer`, `pair_key`, và gộp `token` với `distractor` thành một mảng `chips` đã trộn — vì với dạng xếp câu, chính cột `role` là đáp án.
 
 ### Vòng lặp phía client
 
@@ -169,10 +179,10 @@ sequenceDiagram
 
     C->>A: exerciseId + đáp án đã chọn
     A->>D: câu này có thuộc phiên không?
-    A->>A: gradeAnswer() theo cột grader
+    A->>A: AnswerGrader.grade() theo cột grader
     A->>D: INSERT session_answers
     alt sai VÀ không phải luyện tập
-        A->>D: CALL sp_lose_heart
+        A->>D: user_stats FOR UPDATE, trừ 1 tim
     end
     A->>D: UPDATE lesson_sessions (đếm đúng/sai/combo)
     alt hết tim
@@ -201,18 +211,18 @@ Cột `exercises.grader` quyết định, và nó **không cho người soạn c
 
 ## 6. Chốt bài: XP, streak, tiến độ
 
-`POST /api/sessions/:sessionId/complete`. Route làm ba việc mà stored procedure không làm được, rồi giao phần còn lại cho `sp_complete_lesson`:
+`POST /api/sessions/:sessionId/complete` → `CompletionService.complete()`. Ngoài phần ghi dữ liệu, service làm thêm ba việc:
 
 1. Xác minh người học **thực sự** đã trả lời đúng đủ số câu (`distinctCorrectCount >= total_exercises`) — chống gọi thẳng API để lấy XP
 2. Tính "hôm nay" theo múi giờ người học rồi truyền xuống
 3. So sánh cấp độ trước/sau để biết có hiện màn hình "lên cấp" không
 
-`sp_complete_lesson` là **một transaction chạm 5 bảng**:
+Toàn bộ là **một transaction chạm 5 bảng**:
 
 ```mermaid
 flowchart TD
     A["SELECT ... FOR UPDATE<br/>khoá hàng phiên"] --> B{state = 'active'?}
-    B -- không --> Z["ROLLBACK, trả 0 XP<br/>(idempotent)"]
+    B -- không --> Z["409 SESSION_NOT_ACTIVE<br/>không đổi gì"]
     B -- có --> C["Tính XP thưởng"]
     C --> D["1. lesson_sessions → completed"]
     D --> E["2. user_lesson_progress<br/>user_unit_progress<br/>user_courses"]
@@ -221,7 +231,7 @@ flowchart TD
     G --> H[COMMIT]
 ```
 
-**`SELECT ... FOR UPDATE` rồi kiểm tra `state`** là cách chống cộng XP hai lần. Người dùng mở hai tab, mạng retry, bấm hai lần — lần thứ hai thấy `state <> 'active'` nên thoát êm với 0 XP, không đổi gì.
+**`SELECT ... FOR UPDATE` rồi kiểm tra `state`** là cách chống cộng XP hai lần. Người dùng mở hai tab, mạng retry, bấm hai lần — request thứ hai phải **chờ khoá**, tới lượt thì thấy `state <> 'active'` và bị từ chối — không đổi gì. Thứ tự khoá (phiên rồi tới `user_stats`) giống luồng chấm bài, nên hai luồng không khoá chéo nhau.
 
 ### XP thưởng
 
@@ -229,8 +239,8 @@ flowchart TD
 |---|---|
 | Bài học thường | `lessons.xp_reward` = **10** |
 | Bài kiểm tra phần | `lessons.xp_reward` = **20** |
-| Bài luyện tập | **5** cố định |
-| Thưởng thêm | **+5** nếu không mất tim nào (`hearts_lost = 0`) |
+| Bài luyện tập | **5** (`app_config.xp.practice_xp`) |
+| Thưởng thêm | **+5** nếu không mất tim nào (`hearts_lost = 0`, `app_config.xp.perfect_bonus`) |
 
 Một bài học hoàn hảo = 15 XP, bài kiểm tra hoàn hảo = 25 XP.
 
@@ -262,20 +272,20 @@ số tim hồi = FLOOR( (bây giờ − hearts_updated_at) / regen_seconds )
 hearts     = LEAST(max_hearts, hearts + số tim hồi)
 ```
 
-`regen_seconds` lấy từ `app_config`, mặc định **1800** (30 phút/tim). `sp_sync_hearts` phải được gọi **trước mọi thao tác đọc/ghi liên quan tới tim**.
+`regen_seconds` lấy từ `app_config`, mặc định **1800** (30 phút/tim). `HeartService.applyRegen()` phải chạy **trước mọi thao tác đọc/ghi liên quan tới tim**, trên hàng `user_stats` đã khoá.
 
 Chi phí: O(1) cho người đang hoạt động, **0 cho người không hoạt động**. Một job quét toàn bộ user mỗi 30 phút sẽ tốn kém mà không phục vụ ai.
 
 Hai chi tiết dễ sai:
 
-- **Phần dư thời gian được giữ lại.** `hearts_updated_at` được đẩy lên đúng `v_regen × interval` giây, không phải `NOW()` — nếu không, người học chờ 29 phút rồi mở app sẽ mất sạch tiến độ hồi tim đó.
+- **Phần dư thời gian được giữ lại.** `hearts_updated_at` được đẩy lên đúng `số tim hồi × regen_seconds` giây, không phải `NOW()` — nếu không, người học chờ 29 phút rồi mở app sẽ mất sạch tiến độ hồi tim đó.
 - **Lúc đầy tim thì `hearts_updated_at` mới được đặt lại `NOW()`.** Đồng hồ hồi tim chỉ bắt đầu chạy từ khi mất tim đầu tiên.
 
 ### Lối thoát khi hết tim
 
 ```mermaid
 flowchart LR
-    A[Trả lời sai] --> B[sp_lose_heart]
+    A[Trả lời sai] --> B[HeartService.loseHeart]
     B --> C{còn tim?}
     C -- có --> D[Học tiếp]
     C -- hết --> E["Phiên → failed<br/>Không lấy được XP"]
@@ -300,27 +310,27 @@ Câu hỏi bốc từ những bài người đó **đã hoàn thành** trong kho
 
 **`today_xp` reset không cần cron**, bằng hai lớp:
 
-*Lúc ghi* — trong `sp_complete_lesson`:
+*Lúc ghi* — trong `CompletionService`:
 
-```sql
-today_xp = IF(last_activity_date = p_local_date, today_xp + v_xp, v_xp)
+```java
+userStats.setTodayXp(today.equals(last) ? userStats.getTodayXp() + xp : xp);
 ```
 
-Sang ngày mới thì `last_activity_date` khác hôm nay nên `today_xp` bị **gán đè** thay vì cộng dồn. Mẹo ở đây: `last_activity_date` được gán **sau cùng** trong cùng câu `UPDATE`, mà MySQL đánh giá các vế `SET` từ trái sang phải — nên dòng `today_xp` vẫn đọc được giá trị cũ.
+Sang ngày mới thì `last_activity_date` khác hôm nay nên `today_xp` bị **gán đè** thay vì cộng dồn. `last` được đọc TRƯỚC khi `last_activity_date` bị ghi đè bằng hôm nay.
 
-*Lúc đọc* — `getHeaderStats()`:
+*Lúc đọc* — `StatsService.header()`:
 
-```ts
-const todayXp = row.last_activity_date === today ? row.today_xp : 0;
+```java
+int todayXp = activeToday ? stats.getTodayXp() : 0;
 ```
 
 Cần lớp này vì nếu hôm nay chưa học bài nào thì cột `today_xp` vẫn giữ con số của hôm qua.
 
 **Cấp độ** theo đường cong căn bậc hai: `level = FLOOR(SQRT(total_xp / 50)) + 1`. Mốc lên cấp là 50, 200, 450, 800, 1250 XP… Dùng `GREATEST` nên cấp đã lên thì không tụt.
 
-> Công thức này đang có sai lệch — xem [mục cuối](#một-sai-lệch-đã-biết).
+> Bản Node.js cũ tính công thức này sai — xem [mục cuối](#một-sai-lệch-đã-sửa).
 
-Bài luyện tập **cũng tính vào mục tiêu ngày**: khối cộng chỉ số cuối thủ tục chạy cho mọi chế độ.
+Bài luyện tập **cũng tính vào mục tiêu ngày**: khối cộng chỉ số cuối `CompletionService` chạy cho mọi chế độ.
 
 ---
 
@@ -348,8 +358,8 @@ Chặn ở **hai tầng độc lập**:
 
 | Tầng | Cơ chế | Hành vi |
 |---|---|---|
-| Trang | `src/app/admin/layout.tsx` | Học viên bị đưa về `/learn` — với họ khu quản trị không tồn tại |
-| API | `requireEditor()` trong từng route | 401 nếu chưa đăng nhập, 403 nếu chỉ là học viên |
+| Trang | `frontend/src/layouts/AdminLayout.tsx` | Học viên bị đưa về `/learn` — với họ khu quản trị không tồn tại |
+| API | `SecurityConfig`: `/api/admin/**` → `hasAnyRole("EDITOR", "ADMIN")` | 401 nếu chưa đăng nhập, 403 nếu chỉ là học viên |
 
 Tầng trang **chỉ là trải nghiệm**. Giấu nút bấm không phải là phân quyền.
 
@@ -372,7 +382,7 @@ Câu hỏi **không thuộc sở hữu** của bài học. Chúng nằm trong kh
 
 ### Soạn một câu hỏi
 
-Đây là chỗ đáng chú ý nhất của luồng quản trị. Bảng `exercise_options` dùng chung cho cả 4 dạng bài, phân biệt bằng `role` và `pair_key`. **API không bắt người soạn tự điền những cột đó** — nó nhận payload theo đúng hình dạng của từng dạng bài, rồi `src/lib/adminContent.ts` khai triển ra các hàng option:
+Đây là chỗ đáng chú ý nhất của luồng quản trị. Bảng `exercise_options` dùng chung cho cả 4 dạng bài, phân biệt bằng `role` và `pair_key`. **API không bắt người soạn tự điền những cột đó** — nó nhận payload theo đúng hình dạng của từng dạng bài, rồi `ExerciseExpander` (module content) khai triển ra các hàng option:
 
 ```mermaid
 flowchart LR
@@ -382,7 +392,7 @@ flowchart LR
 
 Bắt người soạn tự điền `role`/`pair_key`/`position` là cách chắc chắn sinh ra dữ liệu hỏng: một câu nối cặp thiếu vế phải, một câu chọn hình có hai đáp án đúng — cả hai **đều lọt qua ràng buộc của MySQL** nhưng làm người học kẹt giữa bài.
 
-Vì cùng một hàm sinh ra dữ liệu mà `src/lib/grader.ts` sẽ đọc, mọi câu tạo qua giao diện quản trị chắc chắn chấm được.
+Vì cùng một hàm sinh ra dữ liệu mà `AnswerGrader` (module learning) sẽ đọc, mọi câu tạo qua giao diện quản trị chắc chắn chấm được.
 
 ### Những gì bị từ chối
 
@@ -394,7 +404,7 @@ Nhóm lỗi mà schema không diễn đạt được, phải chặn ở tầng �
 - nối cặp ít hơn 3 hoặc nhiều hơn 6 cặp
 - gắn cùng một câu hai lần vào một bài, hoặc gắn câu của khoá khác
 
-Kiểm lại toàn bộ nội dung đang có bằng `npm run check:content` — 17 truy vấn, mỗi cái phải trả về rỗng.
+Kiểm lại toàn bộ nội dung đang có bằng `npm run check:content` (trong `scripts/`) — 17 truy vấn, mỗi cái phải trả về rỗng.
 
 ### Xuất bản và xoá
 
@@ -442,26 +452,26 @@ Bảng bất biến — nếu một trong các dòng này sai, hệ thống đan
 
 | # | Bất biến | Được bảo đảm bởi |
 |---|---|---|
-| 1 | Client **không bao giờ** nhận `is_correct`, `correct_answer`, `pair_key`, hay phân biệt `token`/`distractor` | `toClientExercise()` |
+| 1 | Client **không bao giờ** nhận `is_correct`, `correct_answer`, `pair_key`, hay phân biệt `token`/`distractor` | `ExercisePresenter` |
 | 2 | Mọi việc chấm bài diễn ra ở server | `/answer` không nhận kết quả chấm từ client |
-| 3 | Một phiên chỉ cộng XP **đúng một lần** | `FOR UPDATE` + kiểm tra `state` trong `sp_complete_lesson` |
+| 3 | Một phiên chỉ cộng XP **đúng một lần** | `@Lock(PESSIMISTIC_WRITE)` + kiểm tra `state` trong `CompletionService` |
 | 4 | Một `idempotencyKey` chỉ tạo **một** phiên | `UNIQUE` trên `lesson_sessions.idempotency_key` |
-| 5 | Cây bài học luôn có **đúng một** node `active` | `buildLearningPath()` suy ra khi đọc |
-| 6 | Không vào được bài chưa mở khoá, dù gọi thẳng API | `assertLessonUnlocked()` |
-| 7 | Không trả lời được câu ngoài phạm vi phiên | `assertExerciseBelongsToSession()` |
-| 8 | Bài luyện tập không bao giờ trừ tim | `session.mode !== "practice"` trong `/answer` |
-| 9 | "Hôm nay" luôn theo múi giờ người học, không phải UTC | `localDate(user.timezone)` |
-| 10 | Học viên không gọi được API quản trị | `requireEditor()` trong từng route |
+| 5 | Cây bài học luôn có **đúng một** node `active` | `CatalogService.path()` suy ra khi đọc |
+| 6 | Không vào được bài chưa mở khoá, dù gọi thẳng API | `CatalogService.assertUnlocked()` |
+| 7 | Không trả lời được câu ngoài phạm vi phiên | `AnswerService.assertExerciseBelongsToSession()` |
+| 8 | Bài luyện tập không bao giờ trừ tim | `mode != PRACTICE` trong `AnswerService` |
+| 9 | "Hôm nay" luôn theo múi giờ người học, không phải UTC | `StatsService.today(user)` |
+| 10 | Học viên không gọi được API quản trị | `SecurityConfig` — `/api/admin/**` chỉ cho EDITOR/ADMIN |
 | 11 | Không xoá được nội dung đang có người học | Kiểm tra `user_lesson_progress` trước khi xoá |
-| 12 | Ảnh tải lên luôn là ảnh thật, tên do server đặt | `readImageMeta()` + tên từ SHA-256 |
+| 12 | Ảnh tải lên luôn là ảnh thật, tên do server đặt | `ImageInspector` + tên từ SHA-256 |
 
-Bất biến 1–9 được kiểm bằng `npm run smoke` (66 điểm), 10–11 bằng `npm run smoke:admin` (56 điểm), 12 bằng `npm run smoke:upload` (37 điểm). Tính toàn vẹn nội dung kiểm bằng `npm run check:content`.
+Bất biến 1–9 được kiểm bằng `npm run smoke` (68 điểm), 10–11 bằng `npm run smoke:admin` (56 điểm), 12 bằng `npm run smoke:upload` (37 điểm). Tính toàn vẹn nội dung kiểm bằng `npm run check:content`.
 
 ---
 
-## Một sai lệch đã biết
+## Một sai lệch đã sửa
 
-**Cấp độ được tính trên XP bị cộng hai lần.** Trong `sp_complete_lesson`:
+**Bản Node.js cũ tính cấp độ trên XP bị cộng hai lần.** Trong `sp_complete_lesson`:
 
 ```sql
 SET total_xp = total_xp + v_xp,          -- total_xp giờ đã là (cũ + v_xp)
@@ -469,17 +479,18 @@ SET total_xp = total_xp + v_xp,          -- total_xp giờ đã là (cũ + v_xp)
     level    = GREATEST(level, FLOOR(SQRT((total_xp + v_xp) / 50)) + 1),
 ```
 
-MySQL đánh giá các vế `SET` từ trái sang phải, và vế sau **nhìn thấy giá trị đã cập nhật**. Đúng cơ chế mà dòng `today_xp` dựa vào (mục 8) thì ở đây lại phản tác dụng: `total_xp` tại dòng `level` đã được cộng rồi, nên `+ v_xp` một lần nữa là cộng đôi.
+MySQL đánh giá các vế `SET` từ trái sang phải, và vế sau **nhìn thấy giá trị đã cập nhật**, nên `+ v_xp` ở dòng `level` là cộng lần thứ hai. Ví dụ `total_xp = 430`, hoàn thành bài 15 XP: cấp đúng là `FLOOR(SQRT(445/50))+1 = 3`, bản cũ ghi `4`.
 
-Kiểm chứng bằng thực nghiệm — đặt `total_xp = 430` rồi hoàn thành một bài 15 XP:
+**Bản Spring Boot đã sửa**: `CompletionService` cộng XP vào entity trước, rồi tính cấp từ chính giá trị đó — một phép cộng, không phụ thuộc thứ tự vế `SET`:
 
+```java
+userStats.setTotalXp(userStats.getTotalXp() + xp);
+int levelByXp = (int) Math.floor(Math.sqrt(userStats.getTotalXp() / (double) xpConfig.levelDivisor())) + 1;
+userStats.setLevel(Math.max(userStats.getLevel(), levelByXp));
 ```
-total_xp: 430 → 445
-Level đúng            FLOOR(SQRT(445/50))+1 = 3
-Level nếu cộng đôi    FLOOR(SQRT(460/50))+1 = 4
-Level thực tế trong database                = 4   ← sai
+
+**Dữ liệu cũ:** tài khoản đã bị lên cấp sớm dưới bản cũ vẫn giữ cấp đó (công thức dùng `GREATEST`/`max` nên cấp không tụt). Muốn đưa về đúng thì chạy một lần:
+
+```sql
+UPDATE user_stats SET level = FLOOR(SQRT(total_xp / 50)) + 1;
 ```
-
-**Ảnh hưởng:** người học lên cấp sớm hơn mốc thật, và vì dùng `GREATEST` nên cấp đã lên thì không tụt lại. XP hiển thị, mục tiêu ngày và streak **không** bị ảnh hưởng — chỉ con số cấp bị lệch.
-
-**Cách sửa:** đọc `total_xp` vào biến cục bộ ở câu `SELECT ... FOR UPDATE` sẵn có phía trên (chỗ đang lấy `last_activity_date`, `current_streak`) rồi tính `level` từ biến đó, để không phụ thuộc vào thứ tự vế `SET`. Sửa xong cần tính lại `level` cho các tài khoản hiện có.

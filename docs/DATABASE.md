@@ -1,4 +1,4 @@
-# Thiết kế cơ sở dữ liệu — Web học tiếng Anh (Next.js + React + MySQL 8)
+# Thiết kế cơ sở dữ liệu — Web học tiếng Anh (Spring Boot + React + MySQL 8)
 
 **Bản tối giản: 21 bảng.** Học + Tim + XP + Streak, 4 dạng bài tập.
 Chưa có: gems/cửa hàng, nhiệm vụ hằng ngày, giải đấu, thành tựu, SRS, kết bạn.
@@ -183,7 +183,7 @@ Schema chặn được rất nhiều thứ, nhưng có một nhóm lỗi nó **k
 - hai thẻ từ **giống hệt nhau**: chấm bài so theo `exercise_options.id`, nên người học bấm đúng vẫn có thể bị chấm sai
 - ảnh khai trong `media_assets` nhưng không có file trên đĩa
 
-Tất cả đều "hợp lệ" với khoá ngoại và CHECK constraint. Vì vậy có `npm run check:content` — 17 truy vấn, mỗi truy vấn phải trả về rỗng.
+Tất cả đều "hợp lệ" với khoá ngoại và CHECK constraint. Vì vậy có `npm run check:content` (trong `scripts/`) — 17 truy vấn, mỗi truy vấn phải trả về rỗng.
 
 Một chi tiết bắt được nhờ chính bộ kiểm tra này: collation của database là `utf8mb4_0900_ai_ci`, **không phân biệt hoa thường**, nên `GROUP BY label` gộp `"The"` với `"the"`. Muốn tìm thẻ trùng y hệt phải dùng `GROUP BY BINARY label`. Phân biệt hai mức này là cần thiết: hai thẻ đọc y hệt nhau là lỗi thật, còn `"The"`/`"the"` thì người học nhìn thấy chữ hoa và phân biệt được — câu "The shop is on the left" cần đúng hai thẻ đó.
 
@@ -229,7 +229,7 @@ SELECT * FROM exercise_options
  WHERE exercise_id IN (...) ORDER BY exercise_id, position;
 ```
 
-Lấy một lần trong Server Component rồi truyền xuống client — không gọi API mỗi câu.
+Lấy một lần khi mở phiên (`POST /api/lessons/:id/start`) rồi gửi cả bài xuống client — không gọi API mỗi câu.
 
 > **Bảo mật:** không gửi `is_correct` / `correct_answer` xuống client. Lọc bỏ hai cột đó khi serialize, chấm ở server, trả về đúng/sai + `explanation`. Nếu không, mở DevTools là thấy đáp án và toàn bộ cơ chế tim/XP thành vô nghĩa.
 
@@ -296,7 +296,7 @@ Luật streak:
 
 `longest_streak` luôn giữ kỷ lục cũ. Nếu sau này thêm "Bảo hiểm streak" thì chèn một nhánh nữa vào đây.
 
-Nếu bạn muốn viết logic này bằng Prisma/Drizzle ở tầng app thay vì stored procedure, hãy giữ **đúng thứ tự** trên và bọc trong một transaction duy nhất — thứ tự khoá tài nguyên nhất quán là thứ tránh deadlock.
+Bản Spring Boot viết logic này ở tầng app (`CompletionService`) thay vì gọi stored procedure, và giữ **đúng thứ tự** trên trong một transaction duy nhất — thứ tự khoá tài nguyên nhất quán là thứ tránh deadlock.
 
 ---
 
@@ -352,10 +352,11 @@ Một lỗi đã biết trong bản archive: `sp_finalize_cohort` thưởng gem 
 
 ---
 
-## 9. Ghi chú triển khai với Next.js
+## 9. Ghi chú triển khai với Spring Boot
 
-- **Kết nối:** pool `mysql2/promise` đặt ở module singleton. Nếu deploy serverless (Vercel) thì `connectionLimit` để thấp (5–10) hoặc dùng proxy/PlanetScale, tránh bung số kết nối.
-- **Server Components** đọc trực tiếp DB cho `/learn` và `/lesson`; **Route Handlers** cho các thao tác ghi (nộp câu trả lời, hoàn thành bài).
-- **Cache:** `unstable_cache` gắn tag theo `courses.content_version` cho nội dung học. Không cache gì thuộc `user_stats`.
-- **ORM:** schema viết bằng SQL thuần có chủ đích (PK tổ hợp, thứ tự cột trong index, stored procedure — những thứ ORM diễn đạt kém). Dùng Drizzle thì `drizzle-kit introspect`; dùng Prisma thì `prisma db pull` và giữ SQL làm nguồn sự thật, không để Prisma Migrate ghi đè.
-- **Job định kỳ:** `sp_nightly_cleanup()` mỗi đêm (đóng phiên treo, dọn session hết hạn) và `sp_refresh_exercise_stats()` để biết câu nào tỉ lệ sai bất thường.
+- **Schema là nguồn sự thật.** Viết bằng SQL thuần có chủ đích (PK tổ hợp, thứ tự cột trong index, view dùng window function, ENUM). Hibernate chạy với `ddl-auto: none` — không bao giờ tự sửa bảng. Entity JPA ánh xạ lên schema có sẵn: khoá tổ hợp dùng `@EmbeddedId`, cột ENUM dùng `AttributeConverter` (mã chữ thường trong DB, hằng viết HOA trong Java), cột JSON đọc/ghi nguyên chuỗi.
+- **Entity chỉ tham chiếu bằng id qua ranh giới module.** `users.current_course_id`, `exercise_options.image_asset_id`... là `Integer`/`Long` chứ không phải `@ManyToOne`: bảng thuộc module nào thì chỉ module đó có entity; module khác hỏi qua API (`ContentApi`, `MediaApi`).
+- **Kết nối ở UTC.** URL JDBC đặt `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`; cột `TIMESTAMP` ánh xạ sang `Instant`, cột `DATE` (`last_activity_date`) sang `LocalDate` tính theo múi giờ người học.
+- **Khoá hàng thay cho stored procedure.** Luồng ghi nóng (trừ tim, chốt bài) dùng `@Lock(PESSIMISTIC_WRITE)` = `SELECT ... FOR UPDATE` trong `@Transactional`. Ba procedure trong `05_procedures.sql` giữ lại để tham khảo; xem bảng đối chiếu ở đầu `FLOWS.md`.
+- **Pool:** HikariCP, cỡ pool đọc từ `DB_POOL_SIZE` (mặc định 10).
+- **Job định kỳ:** `sp_nightly_cleanup()` mỗi đêm (đóng phiên treo, dọn session hết hạn) và `sp_refresh_exercise_stats()` để biết câu nào tỉ lệ sai bất thường — chưa được lên lịch; có thể gọi từ một `@Scheduled` trong module learning.

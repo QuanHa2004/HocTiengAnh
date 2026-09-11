@@ -11,15 +11,16 @@
  * thieu xuong chi de tao mot tai khoan se lam yeu mat khau cua MOI nguoi dung,
  * nen script nay ghi thang vao MySQL.
  *
- * Doi lai phai nhan ban ham bam mat khau cua src/lib/auth.ts (script .mjs
- * khong import duoc file .ts co alias "@/"). Nguy co la hai ben lech nhau ma
- * khong ai biet — tai khoan tao ra se khong dang nhap duoc. Vi vay buoc cuoi
- * script tu goi /api/auth/login de CHUNG MINH ma bam nay tuong thich voi
- * verifyPassword() that. Lech la bao loi ngay, khong am tham.
+ * Doi lai phai nhan ban ham bam mat khau cua backend (ScryptPasswordEncoder
+ * trong module identity, viet bang Java). Nguy co la hai ben lech nhau ma khong
+ * ai biet — tai khoan tao ra se khong dang nhap duoc. Vi vay buoc cuoi script tu
+ * goi /api/auth/login de CHUNG MINH ma bam nay tuong thich voi backend that.
+ * Lech la bao loi ngay, khong am tham.
  */
 import { createConnection } from "mysql2/promise";
 import { randomBytes, scryptSync } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createClient, DEFAULT_BASE } from "./lib/api-client.mjs";
 
 const ACCOUNT = {
   username: "admin",
@@ -30,7 +31,8 @@ const ACCOUNT = {
   role: "admin",
 };
 
-const BASE = process.argv[2] ?? "http://localhost:3000";
+const client = createClient(process.argv[2] ?? DEFAULT_BASE);
+const FRONTEND = process.env.FRONTEND_URL ?? "http://localhost:5173";
 
 for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
   const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
@@ -42,7 +44,7 @@ if (process.env.NODE_ENV === "production") {
   process.exit(1);
 }
 
-/* --- Phai khop TUNG THAM SO voi hashPassword() trong src/lib/auth.ts ------- */
+/* --- Phai khop TUNG THAM SO voi ScryptPasswordEncoder cua backend ---------- */
 const SCRYPT_N = 32768;
 const SCRYPT_r = 8;
 const SCRYPT_p = 1;
@@ -59,7 +61,7 @@ function hashPassword(password) {
   return `scrypt$${SCRYPT_N}$${SCRYPT_r}$${SCRYPT_p}$${salt.toString("base64")}$${hash.toString("base64")}`;
 }
 
-/* --- ULID cho cot public_id, giong src/lib/ulid.ts ------------------------- */
+/* --- ULID cho cot public_id, giong shared/util/Ulid.java cua backend -------- */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 function ulid(now = Date.now()) {
@@ -152,27 +154,25 @@ try {
 
 await db.end();
 
-/* --- Chung minh ma bam tuong thich voi auth.ts ----------------------------- */
-const res = await fetch(`${BASE}/api/auth/login`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ identifier: ACCOUNT.username, password: ACCOUNT.password }),
-}).catch(() => null);
+/* --- Chung minh ma bam tuong thich voi backend ----------------------------- */
+const res = await client
+  .request("POST", "/api/auth/login", { identifier: ACCOUNT.username, password: ACCOUNT.password })
+  .catch(() => null);
 
 if (!res) {
-  console.log("\nChua kiem tra dang nhap duoc vi server chua chay.");
-  console.log(`Chay "npm run dev" roi chay lai lenh nay de xac nhan.`);
+  console.log("\nChua kiem tra dang nhap duoc vi backend chua chay.");
+  console.log(`Chay backend (cd backend && ./mvnw spring-boot:run) roi chay lai lenh nay de xac nhan.`);
 } else if (res.status === 200) {
   console.log("Da kiem tra: dang nhap thanh cong.");
 } else {
   console.error(`\nLOI: dang nhap that bai (${res.status}).`);
-  console.error("Ma bam trong script nay khong con khop voi hashPassword() o");
-  console.error("src/lib/auth.ts. Hay dong bo lai hai ben.");
+  console.error("Ma bam trong script nay khong con khop voi ScryptPasswordEncoder");
+  console.error("cua backend (module identity). Hay dong bo lai hai ben.");
   process.exit(1);
 }
 
 console.log(`\n  Tai khoan : ${ACCOUNT.username}`);
 console.log(`  Mat khau  : ${ACCOUNT.password}`);
 console.log(`  Vai tro   : ${ACCOUNT.role}`);
-console.log(`\nDang nhap tai ${BASE}/login roi vao ${BASE}/admin de soan noi dung.`);
+console.log(`\nDang nhap tai ${FRONTEND}/login roi vao ${FRONTEND}/admin de soan noi dung.`);
 console.log("Mat khau nay chi dung cho may cua ban — doi truoc khi dua len may chu that.");

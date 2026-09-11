@@ -11,8 +11,13 @@ import { createConnection } from "mysql2/promise";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClient, DEFAULT_BASE } from "./lib/api-client.mjs";
 
-const BASE = "http://localhost:3000";
+const BASE = DEFAULT_BASE;
+// Anh tai len do backend ghi vao {app.media.storage-dir}/upload — mac dinh backend/storage/media.
+const MEDIA_ROOT = process.env.MEDIA_STORAGE_DIR
+  ?? fileURLToPath(new URL("../backend/storage/media", import.meta.url));
 for (const l of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
   const m = l.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
   if (m) process.env[m[1]] ??= m[2].trim();
@@ -22,27 +27,15 @@ let pass = 0, fail = 0;
 const check = (n, c, x = "") => (c ? (pass++, console.log(`  ok   ${n}`)) : (fail++, console.log(`  FAIL ${n} ${x}`)));
 
 function client() {
-  let cookie = "";
+  const api = createClient();
   return {
-    async json(method, p, body) {
-      const r = await fetch(`${BASE}${p}`, {
-        method,
-        headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0];
-      const t = await r.text();
-      return { status: r.status, body: t ? JSON.parse(t) : {} };
-    },
-    async upload(buffer, filename, altText) {
+    base: api.base,
+    json: (method, p, body) => api.request(method, p, body),
+    upload(buffer, filename, altText) {
       const form = new FormData();
       form.append("file", new Blob([buffer]), filename);
       if (altText) form.append("altText", altText);
-      const r = await fetch(`${BASE}/api/admin/media`, {
-        method: "POST", body: form, headers: cookie ? { cookie } : {},
-      });
-      const t = await r.text();
-      return { status: r.status, body: t ? JSON.parse(t) : {} };
+      return api.postForm("/api/admin/media", form);
     },
   };
 }
@@ -201,7 +194,7 @@ check("chi co 1 hang trong database", dupCount.n === 1, `(${dupCount.n})`);
 
 console.log("\n=== 6. File thuc su nam tren dia ===");
 const [[stored]] = await db.query(`SELECT storage_key FROM media_assets WHERE id=?`, [created[0]]);
-const onDisk = path.join(process.cwd(), "public", "media", stored.storage_key);
+const onDisk = path.join(MEDIA_ROOT, stored.storage_key);
 check("file ton tai", existsSync(onDisk), onDisk);
 const served = await fetch(`${BASE}/media/${stored.storage_key}`);
 check("truy cap duoc qua URL", served.status === 200, `(${served.status})`);
@@ -232,7 +225,7 @@ check("anh co san trong repo -> 409", seedAsset.status === 409, `(nhan ${seedAss
 
 const freeId = created[created.length - 1];
 const [[freeRow]] = await db.query(`SELECT storage_key FROM media_assets WHERE id=?`, [freeId]);
-const freePath = path.join(process.cwd(), "public", "media", freeRow.storage_key);
+const freePath = path.join(MEDIA_ROOT, freeRow.storage_key);
 const gone = await admin.json("DELETE", `/api/admin/media/${freeId}`);
 check("anh chua dung -> xoa duoc", gone.status === 200, `(nhan ${gone.status})`);
 check("file da bi xoa khoi dia", !existsSync(freePath));
@@ -241,7 +234,7 @@ console.log("\n=== 9. Don dep ===");
 await db.query(`DELETE FROM courses WHERE id=?`, [course.body.id]);
 const [rows] = await db.query(`SELECT id, storage_key FROM media_assets WHERE id IN (?)`, [created]);
 for (const r of rows) {
-  const fp = path.join(process.cwd(), "public", "media", r.storage_key);
+  const fp = path.join(MEDIA_ROOT, r.storage_key);
   if (existsSync(fp)) (await import("node:fs")).unlinkSync(fp);
 }
 await db.query(`DELETE FROM media_assets WHERE id IN (?)`, [created]);

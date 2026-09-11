@@ -1,9 +1,11 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Hướng dẫn cho agent
 
-# This is NOT the Next.js you know
+Monorepo ba phần, không còn Next.js:
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+- `backend/` — Spring Boot 4 (Java 21), kiến trúc **Spring Modulith**. Module = package con của `com.example.backend` (`shared`, `identity`, `media`, `content`, `learning`), mỗi module chia lớp `controller/ dto/ entity/ mapper/ repository/ service/` (+ `configuration/`). Chỉ dùng kiểu ở package gốc của module khác; không import `entity`/`repository`/`service` xuyên module. Chạy `./mvnw test` sau khi sửa — `ModularityTests` bắt vi phạm ranh giới.
+- `frontend/` — React 19 + Vite + React Router 7 + Tailwind 4. Gọi API qua `src/lib/client/api.ts` (tự gắn header CSRF). Kiểm tra bằng `npm run typecheck && npm run lint`.
+- `db/` — schema SQL là nguồn sự thật; Hibernate chạy `ddl-auto: none`. `scripts/` — dựng database, seed, smoke test (Node.js, `package.json` riêng trong thư mục đó).
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+Spring Boot 4 dùng **Jackson 3** (`tools.jackson.*`; annotation vẫn là `com.fasterxml.jackson.annotation`) và các starter đã tách module (`spring-boot-starter-webmvc`...). Kiểm tra API thật trong `~/.m2` trước khi đoán tên lớp.
 
-<!-- END:nextjs-agent-rules -->
+Kiểm chứng thay đổi API end-to-end: chạy backend rồi `cd scripts && npm run smoke:all`.

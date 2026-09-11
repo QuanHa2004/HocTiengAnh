@@ -1,0 +1,59 @@
+# Cấu hình đọc từ biến môi trường. Khi chạy ở máy cá nhân, file .env.local ở gốc
+# repo (cùng file mà scripts/ dùng) được nạp tự động — định dạng KEY=VALUE của nó
+# trùng với định dạng .properties.
+spring:
+  application:
+    name: hoctienganh-backend
+  config:
+    import:
+      - optional:file:../.env.local[.properties]
+      - optional:file:./.env.local[.properties]
+
+  datasource:
+    # connectionTimeZone=UTC + forceConnectionTimeZoneToSession: phiên MySQL chạy
+    # ở UTC, khớp quy ước "mọi cột TIMESTAMP lưu UTC" của schema. Thiếu hai tham số
+    # này thì NOW() trong SQL và Instant trong Java lệch nhau đúng bằng múi giờ máy chủ.
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:hoctienganh}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+
+  jpa:
+    # Schema do db/schema/*.sql quản lý (CHECK, view, ENUM, index phủ...). Hibernate
+    # không bao giờ được tự sửa bảng.
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+  servlet:
+    multipart:
+      # Rộng hơn giới hạn 2 MB thật (MediaService) để service tự báo lỗi kèm kích thước file.
+      max-file-size: 8MB
+      max-request-size: 10MB
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+
+app:
+  auth:
+    session-ttl-days: ${SESSION_TTL_DAYS:30}
+    secure-cookie: ${SECURE_COOKIE:false}
+  media:
+    base-url: ${MEDIA_BASE_URL:/media}
+    # Ảnh tải lên nằm ở {storage-dir}/upload/, phục vụ tại /media/upload/**
+    storage-dir: ${MEDIA_STORAGE_DIR:storage/media}
+
+logging:
+  level:
+    org.hibernate.orm.deprecation: warn

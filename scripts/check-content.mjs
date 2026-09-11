@@ -11,6 +11,7 @@
 import { createConnection } from "mysql2/promise";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 for (const l of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
   const m = l.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
@@ -115,9 +116,15 @@ for (const [name, sql] of CHECKS) {
   }
 }
 
-// File anh phai ton tai that
+// File anh phai ton tai that. Anh co san (img/...) nam trong frontend/public/media,
+// anh tai len (upload/...) do backend ghi vao backend/storage/media.
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mediaFile = (key) =>
+  key.startsWith("upload/")
+    ? path.join(process.env.MEDIA_STORAGE_DIR ?? path.join(repoRoot, "backend", "storage", "media"), key)
+    : path.join(repoRoot, "frontend", "public", "media", key);
 const [media] = await db.query(`SELECT id, storage_key FROM media_assets`);
-const missing = media.filter((m) => !existsSync(path.join(process.cwd(), "public/media", m.storage_key)));
+const missing = media.filter((m) => !existsSync(mediaFile(m.storage_key)));
 if (missing.length === 0) console.log(`  ok   ${media.length} ảnh đều có file trên đĩa`);
 else { bad++; console.log(`  FAIL thiếu file ảnh:`, missing.map((m) => m.storage_key)); }
 

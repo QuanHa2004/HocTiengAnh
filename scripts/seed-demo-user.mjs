@@ -1,13 +1,15 @@
 /**
  * Tao tai khoan dung thu: demo / demo12345
  *
- *   npm run dev          (o mot cua so khac)
+ *   cd backend && ./mvnw spring-boot:run   (o mot cua so khac)
  *   npm run seed:demo
  *
- * Goi thang API /api/auth/register cua app thay vi INSERT vao MySQL, de khong
+ * Goi thang API /api/auth/register cua backend thay vi INSERT vao MySQL, de khong
  * phai nhan ban logic bam mat khau scrypt o hai noi.
  */
-const BASE = process.argv[2] ?? "http://localhost:3000";
+import { createClient, DEFAULT_BASE } from "./lib/api-client.mjs";
+
+const client = createClient(process.argv[2] ?? DEFAULT_BASE);
 
 const account = {
   email: "demo@hoctienganh.vn",
@@ -18,14 +20,10 @@ const account = {
   courseId: 1,
 };
 
-const res = await fetch(`${BASE}/api/auth/register`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(account),
-}).catch(() => null);
+const res = await client.request("POST", "/api/auth/register", account).catch(() => null);
 
 if (!res) {
-  console.error(`Khong ket noi duoc ${BASE}. Hay chay "npm run dev" truoc.`);
+  console.error(`Khong ket noi duoc ${client.base}. Hay chay backend truoc (cd backend && ./mvnw spring-boot:run).`);
   process.exit(1);
 }
 
@@ -34,6 +32,6 @@ if (res.status === 201) {
 } else if (res.status === 409) {
   console.log(`Tai khoan da ton tai: ${account.username} / ${account.password}`);
 } else {
-  console.error("That bai:", res.status, await res.text());
+  console.error("That bai:", res.status, JSON.stringify(res.body));
   process.exit(1);
 }

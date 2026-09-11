@@ -9,6 +9,7 @@
 import { createConnection } from "mysql2/promise";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createClient, DEFAULT_BASE } from "./lib/api-client.mjs";
 
 // Doc .env.local don gian (khong dung dotenv de script chay doc lap)
 for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
@@ -16,8 +17,7 @@ for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8
   if (m) process.env[m[1]] ??= m[2].trim();
 }
 
-const BASE = process.argv[2] ?? "http://localhost:3000";
-let cookie = "";
+const client = createClient(process.argv[2] ?? DEFAULT_BASE);
 let passed = 0;
 let failed = 0;
 
@@ -35,28 +35,7 @@ function section(title) {
   console.log(`\n\x1b[1m${title}\x1b[0m`);
 }
 
-async function api(method, path, body) {
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    headers: {
-      "content-type": "application/json",
-      ...(cookie ? { cookie } : {}),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  const setCookie = res.headers.get("set-cookie");
-  if (setCookie) cookie = setCookie.split(";")[0];
-
-  const text = await res.text();
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = { raw: text.slice(0, 200) };
-  }
-  return { status: res.status, body: json };
-}
+const api = (method, path, body) => client.request(method, path, body);
 
 /** Tra dap an dung tu database — mo phong vai tro cua server khi cham bai. */
 async function correctAnswerFor(db, exerciseId) {
@@ -128,12 +107,19 @@ async function main() {
   const health = await api("GET", "/api/health");
   check("GET /api/health -> healthy", health.body.status === "healthy");
 
+  const noCsrf = await fetch(`${client.base}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ identifier: "khong-ai", password: "x" }),
+  });
+  check("POST thieu CSRF token -> 403", noCsrf.status === 403, `(nhan ${noCsrf.status})`);
+
   const guard = await api("GET", "/api/me/stats");
   check("Chua dang nhap -> 401", guard.status === 401, `(nhan ${guard.status})`);
 
   const reg = await api("POST", "/api/auth/register", account);
   check("POST /api/auth/register -> 201", reg.status === 201, JSON.stringify(reg.body).slice(0, 120));
-  check("Cookie phien duoc dat", cookie.startsWith("ht_session="));
+  check("Cookie phien duoc dat", client.hasCookie("ht_session"));
 
   const dup = await api("POST", "/api/auth/register", account);
   check("Dang ky trung email -> 409", dup.status === 409);
@@ -165,13 +151,17 @@ async function main() {
   check("Node 2 = locked", lessons1[1]?.status === "locked");
   check("currentLessonId tro toi node dang mo", path1.body.currentLessonId === lessons1[0]?.lessonId);
 
+  // Lay id bai tu cay bai hoc thay vi ghi cung 1/2/3: noi dung co the da duoc sua
+  // qua trang quan tri (bo xuat ban, them bai) ma thu tu tren cay van la su that.
+  const [node1, node2, node3] = lessons1;
+
   section("3. Chan truy cap bai bi khoa");
-  const locked = await api("POST", "/api/lessons/3/start", { idempotencyKey: randomUUID() });
-  check("Vao thang bai 3 -> LESSON_LOCKED", locked.body.error?.code === "LESSON_LOCKED", JSON.stringify(locked.body).slice(0, 120));
+  const locked = await api("POST", `/api/lessons/${node3.lessonId}/start`, { idempotencyKey: randomUUID() });
+  check("Vao thang node 3 -> LESSON_LOCKED", locked.body.error?.code === "LESSON_LOCKED", JSON.stringify(locked.body).slice(0, 120));
 
   section("4. Bat dau bai hoc & kiem tra ro ri dap an");
   const key1 = randomUUID();
-  const start = await api("POST", "/api/lessons/1/start", { idempotencyKey: key1 });
+  const start = await api("POST", `/api/lessons/${node1.lessonId}/start`, { idempotencyKey: key1 });
   check("POST start -> 201", start.status === 201, JSON.stringify(start.body).slice(0, 150));
   check("Nhan du 5 cau hoi", start.body.exercises?.length === 5);
   check("Tim ban dau = 5", start.body.hearts?.hearts === 5);
@@ -185,7 +175,7 @@ async function main() {
   const types = start.body.exercises.map((e) => e.type);
   check("Du 4 dang bai", new Set(types).size === 4, `(${types.join(", ")})`);
 
-  const resume = await api("POST", "/api/lessons/1/start", { idempotencyKey: key1 });
+  const resume = await api("POST", `/api/lessons/${node1.lessonId}/start`, { idempotencyKey: key1 });
   check("Gui lai cung idempotencyKey -> phien cu", resume.body.resumed === true && resume.body.session.id === start.body.session.id);
 
   const sessionId = start.body.session.id;
@@ -229,7 +219,7 @@ async function main() {
   section("6. Hoan thanh bai hoc");
   const complete = await api("POST", `/api/sessions/${sessionId}/complete`);
   check("POST complete -> 200", complete.status === 200, JSON.stringify(complete.body).slice(0, 150));
-  check("Nhan 10 XP (sai 1 cau nen khong co bonus)", complete.body.xpEarned === 10, `(nhan ${complete.body.xpEarned})`);
+  check("Nhan 10 XP (sai 1 cau nen khong co bonus)", complete.body.xpEarned === node1.xpReward, `(nhan ${complete.body.xpEarned})`);
   check("Streak = 1", complete.body.streak === 1);
   check("perfect = false vi da mat tim", complete.body.perfect === false);
 
@@ -244,7 +234,7 @@ async function main() {
 
   section("7. Bai hoan hao co thuong bonus");
   const key2 = randomUUID();
-  const s2 = await api("POST", "/api/lessons/2/start", { idempotencyKey: key2 });
+  const s2 = await api("POST", `/api/lessons/${node2.lessonId}/start`, { idempotencyKey: key2 });
   check("Bat dau bai 2 -> 201", s2.status === 201, JSON.stringify(s2.body).slice(0, 120));
   for (const ex of s2.body.exercises) {
     await api("POST", `/api/sessions/${s2.body.session.id}/answer`, {
@@ -253,7 +243,7 @@ async function main() {
     });
   }
   const c2 = await api("POST", `/api/sessions/${s2.body.session.id}/complete`);
-  check("Khong mat tim -> 10 + 5 bonus = 15 XP", c2.body.xpEarned === 15, `(nhan ${c2.body.xpEarned})`);
+  check("Khong mat tim -> XP bai + 5 bonus", c2.body.xpEarned === node2.xpReward + 5, `(nhan ${c2.body.xpEarned})`);
   check("perfect = true", c2.body.perfect === true);
   check("Streak van = 1 (cung ngay)", c2.body.streak === 1);
 
@@ -284,8 +274,8 @@ async function main() {
 
   section("9. Chi so, cai dat, lich su");
   const stats = await api("GET", "/api/me/stats");
-  check("GET /api/me/stats -> tong XP = 30", stats.body.xp?.total === 30, `(nhan ${stats.body.xp?.total})`);
-  check("today_xp = 30", stats.body.xp?.today === 30);
+  check("GET /api/me/stats -> tong XP = 30", stats.body.xp?.total === node1.xpReward + node2.xpReward + 5 + 5, `(nhan ${stats.body.xp?.total})`);
+  check("today_xp = tong XP hom nay", stats.body.xp?.today === stats.body.xp?.total);
   check("Da hoc hom nay", stats.body.streak?.activeToday === true);
   check("Tim day -> khong con dem nguoc", stats.body.hearts?.secondsToNextHeart === null);
   check("Co co ngon ngu o header", typeof stats.body.course?.flag === "string");
@@ -293,7 +283,7 @@ async function main() {
   const patch = await api("PATCH", "/api/me/settings", { soundEffects: false, theme: "dark" });
   check("PATCH settings", patch.body.settings?.soundEffects === false && patch.body.settings?.theme === "dark");
 
-  const goal = await api("PATCH", "/api/me", { dailyXpGoal: 50 });
+  const goal = await api("PATCH", "/api/me/goal", { dailyXpGoal: 50 });
   check("PATCH muc tieu XP ngay", goal.status === 200);
   const stats2 = await api("GET", "/api/me/stats");
   check("Muc tieu ngay = 50, chua dat", stats2.body.xp?.dailyGoal === 50 && stats2.body.xp?.goalMet === false);
@@ -301,12 +291,13 @@ async function main() {
   const history = await api("GET", "/api/me/history?limit=10");
   check("GET /api/me/history co 3 phien", history.body.sessions?.length === 3, `(nhan ${history.body.sessions?.length})`);
 
-  const unit = await api("GET", "/api/units/1");
-  check("GET /api/units/1", unit.body.unit?.lessonsCompleted === 2);
+  const firstUnit = path1.body.sections[0].units[0];
+  const unit = await api("GET", `/api/units/${firstUnit.unitId}`);
+  check("GET /api/units/:id dem dung so bai da xong", unit.body.unit?.lessonsCompleted === Math.min(2, firstUnit.lessons.length));
 
   section("10. Bo do bai & dang xuat");
-  const s3 = await api("POST", "/api/lessons/3/start", { idempotencyKey: randomUUID() });
-  check("Bai 3 gio da mo khoa", s3.status === 201, JSON.stringify(s3.body).slice(0, 120));
+  const s3 = await api("POST", `/api/lessons/${node3.lessonId}/start`, { idempotencyKey: randomUUID() });
+  check("Node 3 gio da mo khoa", s3.status === 201, JSON.stringify(s3.body).slice(0, 120));
   const activeNow = await api("GET", "/api/sessions/active");
   check("GET /api/sessions/active tim thay phien dang do", activeNow.body.session?.id === s3.body.session.id);
   const abandon = await api("POST", `/api/sessions/${s3.body.session.id}/abandon`);
@@ -316,7 +307,7 @@ async function main() {
 
   const logout = await api("POST", "/api/auth/logout");
   check("POST logout", logout.body.success === true);
-  cookie = "";
+  check("Logout xoa cookie phien", !client.hasCookie("ht_session"));
   const after = await api("GET", "/api/auth/me");
   check("Sau logout -> user = null", after.body.user === null);
 

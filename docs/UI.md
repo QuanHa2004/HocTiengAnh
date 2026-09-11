@@ -1,9 +1,11 @@
 # Giao diện
 
-Next.js 16 App Router + React 19 + Tailwind 4. 8 trang, 29 file `.tsx`.
+React 19 + Vite + React Router + Tailwind 4, mã nguồn ở `frontend/`. Dữ liệu lấy từ API Spring Boot qua proxy của Vite.
 
 ```bash
-npm run dev     # http://localhost:3000
+cd frontend
+npm install
+npm run dev     # http://localhost:5173 — /api và /media/upload chuyển sang backend :8080
 ```
 
 Tài khoản dùng thử có sẵn: **demo / demo12345**
@@ -12,7 +14,7 @@ Tài khoản dùng thử có sẵn: **demo / demo12345**
 
 ## 1. Hệ màu
 
-Toàn bộ màu nằm trong `src/app/globals.css`, khai báo một lần ở `:root` và ghi đè cho nền tối. Không có mã hex nào rải rác trong component — mọi chỗ đều gọi qua token (`bg-surface`, `text-ink`, `border-line`…).
+Toàn bộ màu nằm trong `frontend/src/index.css`, khai báo một lần ở `:root` và ghi đè cho nền tối. Không có mã hex nào rải rác trong component — mọi chỗ đều gọi qua token (`bg-surface`, `text-ink`, `border-line`…).
 
 Bốn nguyên tắc chọn màu để nhìn lâu không mỏi:
 
@@ -92,7 +94,7 @@ Hết tim giữa chừng → server đánh dấu phiên `failed`, giao diện ch
 
 ## 5. Hai chi tiết React đáng lưu ý
 
-**Dọn trạng thái bằng `key`, không bằng `useEffect`.** Khi sang câu mới, các component bài tập được React dựng lại nhờ `key={current.id}` thay vì tự reset trong effect. ESLint của React Compiler trong Next 16 chặn pattern `setState` trong effect body, và đây là cách đúng: không có render thừa, không có nhấp nháy một frame với trạng thái cũ.
+**Dọn trạng thái bằng `key`, không bằng `useEffect`.** Khi sang câu mới, các component bài tập được React dựng lại nhờ `key={current.id}` thay vì tự reset trong effect. ESLint (`eslint-plugin-react-hooks`) chặn pattern `setState` trong effect body, và đây là cách đúng: không có render thừa, không có nhấp nháy một frame với trạng thái cũ.
 
 Cùng lý do, đáp án được báo lên component cha **ngay trong handler bấm** chứ không qua effect theo dõi state.
 
@@ -104,9 +106,9 @@ Cùng lý do, đáp án được báo lên component cha **ngay trong handler b�
 
 **Khung riêng, không dùng lại khung học viên.** Người học bấm nút to, mỗi màn một việc; người soạn bài nhập liệu dày đặc và cần nhìn nhiều thứ cùng lúc. Ép chung một bộ component sẽ làm hỏng cả hai. Nhưng vẫn dùng chung **hệ màu** ở mục 1 để không lạc quẻ.
 
-**Chặn quyền ở `src/app/admin/layout.tsx`.** Layout của App Router bọc mọi trang con, nên kiểm tra một lần là che được cả khu. Học viên bị đưa về `/learn` chứ không thấy trang báo lỗi — với họ, khu quản trị đơn giản là không tồn tại.
+**Chặn quyền ở `frontend/src/layouts/AdminLayout.tsx`.** Route `/admin` của React Router bọc mọi trang con, nên kiểm tra một lần là che được cả khu. Học viên bị đưa về `/learn` chứ không thấy trang báo lỗi — với họ, khu quản trị đơn giản là không tồn tại.
 
-Đây **chỉ là lớp cho trải nghiệm**. Mỗi route dưới `/api/admin` vẫn tự gọi `requireEditor()` riêng: giấu nút bấm không phải là phân quyền, người dùng vẫn gọi thẳng API được.
+Đây **chỉ là lớp cho trải nghiệm**. Backend chặn tập trung ở `SecurityConfig` — `/api/admin/**` chỉ cho editor/admin: giấu nút bấm không phải là phân quyền, người dùng vẫn gọi thẳng API được.
 
 **Link "Soạn bài" chỉ thêm vào cột dọc ở desktop**, không thêm vào thanh tab dưới đáy — thanh đó chỉ vừa 4 mục trên màn hình hẹp, và người soạn thực sự ngồi làm việc trên máy tính.
 
@@ -129,7 +131,7 @@ Hai chi tiết nhỏ nhưng hay bị bỏ sót:
 - **Xoá `input.value` sau khi chọn file.** Không xoá thì chọn lại đúng file vừa rồi sẽ không kích hoạt `onChange` — người dùng sửa lỗi xong tải lại thấy giao diện im lặng.
 - **Chú thích ảnh mặc định** lấy theo nhãn của lựa chọn đang soạn, không có thì lấy tên file. Để trống hẳn sẽ tạo ra một ảnh không có mô tả cho trình đọc màn hình.
 
-Upload gọi `fetch` trực tiếp chứ không qua `api()`: helper đó đặt cứng `content-type: application/json`, còn `multipart/form-data` cần trình duyệt tự sinh header kèm `boundary`.
+Upload gọi `fetch` trực tiếp chứ không qua `api()`: helper đó đặt cứng `content-type: application/json`, còn `multipart/form-data` cần trình duyệt tự sinh header kèm `boundary`. Vẫn phải gửi header CSRF bằng `csrfHeaders()`.
 
 ---
 
@@ -148,31 +150,38 @@ Nút xoá luôn hai bước (bấm lần nữa để xác nhận) và tách kh�
 ## 7. Cấu trúc
 
 ```
-src/app/
-  layout.tsx                  font Nunito + globals
-  page.tsx                    chuyển hướng
-  (auth)/                     login, register — layout riêng, chặn nếu đã đăng nhập
-  (app)/                      learn, courses, profile — có NavRail + TopBar
-  lesson/[lessonId]/          toàn màn hình, ngoài khung (app)
-  practice/
-src/components/
-  Icons.tsx                   12 icon SVG inline, đổi màu theo currentColor
-  Mascot.tsx                  linh vật cú, 4 biểu cảm dùng chung một thân
-  ui/Button.tsx               nút 3D, 5 biến thể
-  app/NavRail.tsx, TopBar.tsx
-  learn/GoalStrip.tsx, LearnPath.tsx
-  lesson/LessonRunner.tsx     bộ điều phối buổi học
-  lesson/FeedbackFooter.tsx, LessonComplete.tsx, SpeakButton.tsx
-  lesson/exercises/           WordBank, MatchingPairs, PictureSelection, FillBlank
-  admin/ui.tsx                Field, TextInput, Card, StatusPill, DangerButton
-  admin/CourseTree.tsx        cây chặng/phần/bài, sửa tại chỗ
-  admin/ExerciseEditor.tsx    form soạn bài cho cả 4 dạng
-  admin/LessonExercises.tsx   chọn và sắp thứ tự câu hỏi trong bài
-  admin/MediaPicker.tsx       lưới ảnh + tải ảnh lên, dùng trong câu chọn hình
-  admin/CourseCreator.tsx, ExerciseDangerZone.tsx
-src/lib/client/
-  api.ts                      fetch + ApiClientError (bắt lỗi theo `code`)
-  sound.ts                    Web Audio + Web Speech
+frontend/src/
+  main.tsx                    font Nunito (@fontsource, có subset tiếng Việt) + index.css
+  App.tsx                     bản đồ đường dẫn (React Router)
+  layouts/
+    AuthLayout.tsx            login, register — chặn nếu đã đăng nhập
+    RequireAuth.tsx           chặn trang cần đăng nhập
+    AppShell.tsx              learn, courses, profile — NavRail + TopBar, nạp lại chỉ số mỗi lần chuyển trang
+    AdminLayout.tsx           khu /admin, chỉ editor/admin
+  pages/                      LearnPage, CoursesPage, ProfilePage, LessonPage, PracticePage, admin/...
+  components/
+    Icons.tsx                 12 icon SVG inline, đổi màu theo currentColor
+    Mascot.tsx                linh vật cú, 4 biểu cảm dùng chung một thân
+    PageState.tsx             màn chờ / màn lỗi dùng chung
+    ui/Button.tsx             nút 3D, 5 biến thể
+    app/NavRail.tsx, TopBar.tsx
+    learn/GoalStrip.tsx, LearnPath.tsx
+    lesson/LessonRunner.tsx   bộ điều phối buổi học
+    lesson/FeedbackFooter.tsx, LessonComplete.tsx, SpeakButton.tsx
+    lesson/exercises/         WordBank, MatchingPairs, PictureSelection, FillBlank
+    admin/ui.tsx              Field, TextInput, Card, StatusPill, DangerButton
+    admin/CourseTree.tsx      cây chặng/phần/bài, sửa tại chỗ
+    admin/ExerciseEditor.tsx  form soạn bài cho cả 4 dạng
+    admin/LessonExercises.tsx chọn và sắp thứ tự câu hỏi trong bài
+    admin/MediaPicker.tsx     lưới ảnh + tải ảnh lên, dùng trong câu chọn hình
+    admin/CourseCreator.tsx, ExerciseDangerZone.tsx
+  lib/
+    client/api.ts             fetch + CSRF header + ApiClientError (bắt lỗi theo `code`)
+    client/sound.ts           Web Audio + Web Speech
+    session.tsx               người đang đăng nhập (GET /api/auth/me), dùng chung toàn app
+    shell.tsx                 chỉ số header cho các trang trong AppShell
+    useApiData.ts             tải dữ liệu một endpoint GET, có reload()
+frontend/public/media/img/    37 ảnh SVG có sẵn
 ```
 
 ---
@@ -180,7 +189,7 @@ src/lib/client/
 ## 8. Việc còn lại
 
 - **Nội dung học**: 3 khoá (A1, A2, B1), 6 chặng, 17 phần, 57 bài, 220 câu hỏi.
-- **Ảnh minh hoạ**: 37 hình SVG tự vẽ trong `public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc, thời tiết, phương tiện, địa điểm, văn phòng). Chủ đề mới cần ảnh mới — vẽ thêm, hoặc tải lên qua giao diện quản trị.
+- **Ảnh minh hoạ**: 37 hình SVG tự vẽ trong `frontend/public/media/img/` (trái cây, đồ ăn, số đếm, màu sắc, thời tiết, phương tiện, địa điểm, văn phòng). Chủ đề mới cần ảnh mới — vẽ thêm, hoặc tải lên qua giao diện quản trị.
 - **Kéo thả để sắp thứ tự** — hiện dùng nút ↑ ↓, đủ dùng nhưng chậm khi bài dài.
 - **Nút chuyển nền sáng/tối thủ công** — cột `user_settings.theme` và API `PATCH /api/me/settings` đã sẵn sàng, chỉ thiếu phần giao diện.
 - **Rate limit** cho `/api/auth/login` và `/api/auth/register` trước khi lên production.

@@ -8,8 +8,8 @@
 import { createConnection } from "mysql2/promise";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createClient } from "./lib/api-client.mjs";
 
-const BASE = "http://localhost:3000";
 
 for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
   const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
@@ -24,20 +24,8 @@ function check(name, cond, extra = "") {
 
 // --- phien lam viec rieng cho tung vai tro -----------------------------------
 function makeClient() {
-  let cookie = "";
-  return async function call(method, path, body) {
-    const res = await fetch(`${BASE}${path}`, {
-      method,
-      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const sc = res.headers.get("set-cookie");
-    if (sc) cookie = sc.split(";")[0];
-    const text = await res.text();
-    let parsed = {};
-    try { parsed = text ? JSON.parse(text) : {}; } catch { parsed = { raw: text.slice(0, 200) }; }
-    return { status: res.status, body: parsed };
-  };
+  const client = createClient();
+  return (method, path, body) => client.request(method, path, body);
 }
 
 const db = await createConnection({
