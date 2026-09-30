@@ -20,6 +20,31 @@ Web học tiếng Anh theo mô hình Duolingo: cây bài học zigzag, tim, XP, 
 
 ---
 
+## Chạy nhanh bằng Docker
+
+Chỉ cần Docker — không phải cài JDK, Node hay MySQL.
+
+```bash
+cp .env.docker.example .env      # rồi đổi ba mật khẩu trong .env
+docker compose up --build
+```
+
+Mở <http://localhost:8088> và đăng nhập quản trị bằng `ADMIN_USERNAME` / `ADMIN_PASSWORD` đã đặt trong `.env`.
+
+| Dịch vụ | Vai trò |
+|---|---|
+| `mysql` | MySQL 8; lần khởi động đầu tự nạp `db/schema` + `db/seed` |
+| `backend` | Spring Boot; tự tạo tài khoản quản trị từ biến môi trường |
+| `frontend` | Nginx phục vụ bản build React và chuyển `/api` sang backend — dịch vụ duy nhất mở cổng ra ngoài |
+
+- **Tài khoản quản trị lấy từ biến môi trường**, không có mật khẩu mặc định. Đổi `ADMIN_PASSWORD` rồi `docker compose up -d` là mật khẩu đổi theo và các phiên đăng nhập cũ của tài khoản đó bị thu hồi. Mật khẩu tối thiểu 8 ký tự — ngắn hơn thì backend dừng khởi động kèm lời giải thích.
+- Dữ liệu MySQL và ảnh tải lên nằm trong volume nên còn nguyên qua các lần `docker compose down`. Muốn dựng lại từ đầu: `docker compose down -v`.
+- Schema chỉ được nạp khi volume MySQL còn trống. Sửa file trong `db/` sau đó thì phải `down -v` rồi `up` lại.
+
+Ba biến `ADMIN_*` cũng dùng được khi chạy backend trực tiếp (đặt trong `.env.local`), thay cho `npm run seed:admin`.
+
+---
+
 ## Chạy lần đầu
 
 ### 1. Khai báo kết nối MySQL

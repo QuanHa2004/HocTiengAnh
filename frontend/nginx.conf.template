@@ -1,0 +1,49 @@
+# Bản production của proxy trong vite.config.ts: trình duyệt chỉ thấy MỘT origin,
+# nên cookie phiên SameSite=Lax và cookie CSRF chạy đúng mà không cần CORS.
+#
+# ${BACKEND_URL} được thay lúc container khởi động. Các biến của Nginx ($uri,
+# $host...) không bị đụng tới vì image chỉ thay những biến môi trường có thật.
+
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Ảnh tải lên tối đa 2 MB (MediaService); để rộng hơn cho backend tự báo lỗi
+    # kèm kích thước file, khớp với multipart.max-request-size của Spring.
+    client_max_body_size 10m;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+        # Backend ghi IP thật của người dùng vào phiên đăng nhập (ClientInfo)
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Ảnh do người soạn tải lên nằm ở backend; ảnh có sẵn (/media/img/...) là
+    # file tĩnh của frontend nên rơi xuống location / bên dưới.
+    location /media/upload/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+    }
+
+    # File build của Vite có mã băm trong tên: nội dung đổi thì tên đổi, nên cho
+    # trình duyệt giữ lâu được.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # React Router xử lý đường dẫn ở trình duyệt: /learn, /admin... không phải file
+    # thật, nên mọi đường dẫn lạ đều trả index.html.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

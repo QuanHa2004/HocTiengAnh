@@ -1,0 +1,90 @@
+# Chạy cả hệ thống bằng một lệnh:
+#
+#   cp .env.docker.example .env      (rồi sửa các mật khẩu trong .env)
+#   docker compose up --build
+#
+# Mở http://localhost:8088 — đăng nhập quản trị bằng ADMIN_USERNAME / ADMIN_PASSWORD.
+#
+# Ba dịch vụ: mysql (dữ liệu) <- backend (Spring Boot) <- frontend (Nginx).
+# Chỉ frontend mở cổng ra máy ngoài; MySQL và backend chỉ nhìn thấy nhau trong
+# mạng nội bộ của Compose.
+
+name: hoctienganh
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Thieu MYSQL_ROOT_PASSWORD trong file .env}
+      MYSQL_DATABASE: hoctienganh
+      # Backend dùng tài khoản riêng chỉ có quyền trên database hoctienganh, không dùng root.
+      MYSQL_USER: hoctienganh
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Thieu DB_PASSWORD trong file .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Schema + seed — CHỈ chạy ở lần khởi động đầu tiên, khi volume còn trống.
+      # Tiền tố số quyết định thứ tự. Muốn dựng lại từ đầu: docker compose down -v
+      - ./db/schema/00_init.sql:/docker-entrypoint-initdb.d/00_init.sql:ro
+      - ./db/schema/01_content.sql:/docker-entrypoint-initdb.d/01_content.sql:ro
+      - ./db/schema/02_users.sql:/docker-entrypoint-initdb.d/02_users.sql:ro
+      - ./db/schema/03_progress.sql:/docker-entrypoint-initdb.d/03_progress.sql:ro
+      - ./db/schema/04_views.sql:/docker-entrypoint-initdb.d/04_views.sql:ro
+      - ./db/schema/05_procedures.sql:/docker-entrypoint-initdb.d/05_procedures.sql:ro
+      - ./db/schema/06_ops.sql:/docker-entrypoint-initdb.d/06_ops.sql:ro
+      - ./db/seed/01_lookups.sql:/docker-entrypoint-initdb.d/10_lookups.sql:ro
+      - ./db/seed/02_demo_course.sql:/docker-entrypoint-initdb.d/11_demo_course.sql:ro
+      - ./db/seed/03_more_courses.sql:/docker-entrypoint-initdb.d/12_more_courses.sql:ro
+    healthcheck:
+      # Qua TCP: lúc đang nạp schema, MySQL chỉ nghe trên socket — nên chưa nạp
+      # xong thì chưa "healthy", và backend chưa khởi động.
+      test: ["CMD-SHELL", "mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: hoctienganh
+      DB_USER: hoctienganh
+      DB_PASSWORD: ${DB_PASSWORD:?Thieu DB_PASSWORD trong file .env}
+      # Tài khoản quản trị: backend tự tạo (hoặc đồng bộ lại) lúc khởi động.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Thieu ADMIN_PASSWORD trong file .env}
+      # Bật true khi đặt sau HTTPS thật.
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+    volumes:
+      # Ảnh người soạn tải lên — giữ lại qua các lần tạo lại container.
+      - media-data:/app/storage/media
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/api/health | grep -q '\"healthy\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8088}:80"
+
+volumes:
+  mysql-data:
+  media-data:

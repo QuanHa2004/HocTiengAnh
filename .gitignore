@@ -16,6 +16,7 @@ npm-debug.log*
 # env files (chua mat khau MySQL)
 .env*
 !.env.example
+!.env.docker.example
 
 # anh do nguoi soan tai len luc chay — noi dung cuc bo, khong thuoc ma nguon
 /backend/storage/

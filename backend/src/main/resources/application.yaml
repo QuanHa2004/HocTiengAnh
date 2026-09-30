@@ -49,6 +49,12 @@ app:
   auth:
     session-ttl-days: ${SESSION_TTL_DAYS:30}
     secure-cookie: ${SECURE_COOKIE:false}
+  admin:
+    # Có ADMIN_PASSWORD thì lúc khởi động backend tự tạo (hoặc đồng bộ lại) tài
+    # khoản quản trị. Để trống = không tạo gì — không có mật khẩu mặc định nào.
+    username: ${ADMIN_USERNAME:admin}
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   media:
     base-url: ${MEDIA_BASE_URL:/media}
     # Ảnh tải lên nằm ở {storage-dir}/upload/, phục vụ tại /media/upload/**

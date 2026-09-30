@@ -4,6 +4,9 @@
 -- (MySQL không materialize view, view lồng nhau dễ sinh derived table tạm).
 -- =============================================================================
 USE `hoctienganh`;
+-- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
+-- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
+SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Cây bài học đã "làm phẳng", đúng thứ tự hiển thị trên /learn.

@@ -10,9 +10,9 @@ Phần nghiệp vụ cốt lõi đã chắc — chấm bài ở server, chống 
 |---|---|---|---|
 | 1 | [Integration test cho nghiệp vụ lõi](#1-integration-test-cho-nghiệp-vụ-lõi) — **đã làm** | Cao | Vừa |
 | 2 | [Giới hạn số lần đăng nhập](#2-giới-hạn-số-lần-đăng-nhập) | Cao | Nhỏ |
-| 3 | [Tài khoản quản trị mặc định](#3-tài-khoản-quản-trị-mặc-định) | Cao | Nhỏ |
-| 4 | [CI](#4-ci) | Cao | Nhỏ |
-| 5 | [Docker Compose](#5-docker-compose) | Trung bình | Nhỏ |
+| 3 | [Tài khoản quản trị mặc định](#3-tài-khoản-quản-trị-mặc-định) — **đã làm** | Cao | Nhỏ |
+| 4 | [CI](#4-ci) — **đã làm** | Cao | Nhỏ |
+| 5 | [Docker Compose](#5-docker-compose) — **đã làm** | Trung bình | Nhỏ |
 | 6 | [Migration bằng Flyway](#6-migration-bằng-flyway) | Trung bình | Vừa |
 | 7 | [Dọn dữ liệu bằng `@Scheduled`](#7-dọn-dữ-liệu-bằng-scheduled) | Trung bình | Nhỏ |
 | 8 | [Lưu trữ ảnh](#8-lưu-trữ-ảnh) | Trung bình | Vừa |
@@ -65,11 +65,19 @@ Test song song đầu tiên là thứ đáng đưa vào CV nhất: nó chứng m
 
 ### 3. Tài khoản quản trị mặc định
 
+> **Đã làm.** Backend tự tạo/đồng bộ tài khoản quản trị lúc khởi động từ `ADMIN_USERNAME`,
+> `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`AdminBootstrap` + `AdminAccountService`, module identity).
+> Không đặt `ADMIN_PASSWORD` thì không tạo gì; mật khẩu dưới 8 ký tự bị từ chối.
+> `npm run seed:admin` (admin/123456) vẫn còn cho máy phát triển và tự từ chối chạy khi `NODE_ENV=production`.
+
 **Hiện trạng.** `npm run db:setup` tạo sẵn `admin` / `123456`. Tiện khi phát triển, nhưng quên đổi khi đưa lên server thật là ai cũng vào được khu quản trị.
 
 **Đề xuất.** Đọc mật khẩu admin từ biến môi trường (không có thì không tạo), hoặc bắt đổi mật khẩu ở lần đăng nhập đầu.
 
 ### 4. CI
+
+> **Đã làm.** `.github/workflows/ci.yml` — hai job song song: backend (`./mvnw test`) và
+> frontend (typecheck, lint, build).
 
 **Hiện trạng.** Chưa có `.github/workflows`.
 
@@ -88,6 +96,9 @@ Nhỏ, nhanh, và nhà tuyển dụng nhìn thấy ngay trên trang repo.
 ## Ưu tiên trung bình
 
 ### 5. Docker Compose
+
+> **Đã làm.** `docker-compose.yml` + `backend/Dockerfile` + `frontend/Dockerfile`
+> (Nginx, cấu hình ở `frontend/nginx.conf.template`). Hướng dẫn ở README, mục "Chạy nhanh bằng Docker".
 
 **Hiện trạng.** Muốn chạy thử phải tự cài MySQL, chạy `scripts/db-setup`, bật backend, bật frontend — bốn bước riêng.
 

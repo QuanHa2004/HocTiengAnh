@@ -15,6 +15,9 @@
 --   một range scan duy nhất, không random I/O.
 -- =============================================================================
 USE `hoctienganh`;
+-- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
+-- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
+SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Ghi danh khoá học
