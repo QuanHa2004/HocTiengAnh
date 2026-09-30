@@ -2,7 +2,7 @@
 
 Monorepo ba phần, không còn Next.js:
 
-- `backend/` — Spring Boot 4 (Java 21), kiến trúc **Spring Modulith**. Module = package con của `com.example.backend` (`shared`, `identity`, `media`, `content`, `learning`), mỗi module chia lớp `controller/ dto/ entity/ mapper/ repository/ service/` (+ `configuration/`). Chỉ dùng kiểu ở package gốc của module khác; không import `entity`/`repository`/`service` xuyên module. Chạy `./mvnw test` sau khi sửa — `ModularityTests` bắt vi phạm ranh giới.
+- `backend/` — Spring Boot 4 (Java 21), kiến trúc **Spring Modulith**. Module = package con của `com.example.backend` (`shared`, `identity`, `media`, `content`, `learning`), mỗi module chia lớp `controller/ dto/ entity/ mapper/ repository/ service/` (+ `configuration/`). Chỉ dùng kiểu ở package gốc của module khác; không import `entity`/`repository`/`service` xuyên module. Chạy `./mvnw test` sau khi sửa — `ModularityTests` bắt vi phạm ranh giới; integration test (`*IntegrationTest`) dựng MySQL bằng Testcontainers nên **cần Docker đang chạy**.
 - `frontend/` — React 19 + Vite + React Router 7 + Tailwind 4. Gọi API qua `src/lib/client/api.ts` (tự gắn header CSRF). Kiểm tra bằng `npm run typecheck && npm run lint`.
 - `db/` — schema SQL là nguồn sự thật; Hibernate chạy `ddl-auto: none`. `scripts/` — dựng database, seed, smoke test (Node.js, `package.json` riêng trong thư mục đó).
 

@@ -123,7 +123,7 @@ Chi tiết: [`docs/API.md`](docs/API.md) mục 8.
 | Lệnh | Tác dụng |
 |---|---|
 | `./mvnw spring-boot:run` | Chạy API ở cổng 8080 |
-| `./mvnw test` | Kiểm tra ranh giới module + unit test (không cần database); sơ đồ module sinh ra ở `target/spring-modulith-docs/` |
+| `./mvnw test` | Kiểm tra ranh giới module, unit test và integration test trên MySQL trong Docker (Testcontainers — cần Docker đang chạy, không cần MySQL cài sẵn); sơ đồ module sinh ra ở `target/spring-modulith-docs/` |
 | `./mvnw package` | Build `target/backend-0.0.1-SNAPSHOT.jar` |
 
 **Frontend** (`cd frontend`)
