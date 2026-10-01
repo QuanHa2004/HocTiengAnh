@@ -8,19 +8,17 @@ Bản đầy đủ 44 bảng nằm ở `db/archive-full/` — xem mục 8 khi mu
 
 ## Cách chạy
 
-```bash
-mysql -u root -p < db/schema/00_init.sql
-mysql -u root -p < db/schema/01_content.sql
-mysql -u root -p < db/schema/02_users.sql
-mysql -u root -p < db/schema/03_progress.sql
-mysql -u root -p < db/schema/04_views.sql
-mysql -u root -p < db/schema/05_procedures.sql
-mysql -u root -p < db/schema/06_ops.sql
-mysql -u root -p < db/seed/01_lookups.sql
-mysql -u root -p < db/seed/02_demo_course.sql
-```
+Schema do **Flyway** quản lý: backend chạy các file trong `db/migration/` lúc khởi động, theo thứ tự số phiên bản, và ghi từng file đã chạy vào bảng `flyway_schema_history`.
 
-Kết quả: 21 bảng, 3 view, 5 stored procedure, kèm 1 khoá học mẫu có đủ 4 dạng bài.
+| File | Nội dung |
+|---|---|
+| `V1__init.sql` … `V7__ops.sql` | Bảng, view, stored procedure |
+| `V8__seed_lookups.sql` | Cấu hình game, ngôn ngữ |
+| `V9__seed_demo_course.sql`, `V10__seed_more_courses.sql` | 3 khoá học mẫu |
+
+Kết quả: 21 bảng, 3 view, 5 stored procedure, 3 khoá học mẫu có đủ 4 dạng bài.
+
+**Đổi schema = thêm file `V11__...sql` mới.** Không sửa file đã chạy: Flyway lưu checksum và sẽ từ chối khởi động khi nội dung file cũ thay đổi.
 
 | Vùng | Bảng | Đặc tính | Chiến lược |
 |---|---|---|---|
@@ -88,7 +86,7 @@ Cột `role` trong `exercise_options` là chỗ phân biệt các dạng bài:
 | **Chọn ảnh** (`picture_selection`) | 4 hàng `role='choice'` có `image_asset_id` + `label`, đúng 1 hàng `is_correct=1`. |
 | **Điền từ** (`fill_blank`) | `prompt_text` chứa `___`, 3 hàng `role='choice'`. |
 
-Thêm dạng **nghe chép** sau này không phải sửa cấu trúc — chỉ 2 lệnh, không khoá bảng (ghi sẵn trong `01_content.sql`):
+Thêm dạng **nghe chép** sau này không phải sửa cấu trúc — chỉ 2 lệnh, không khoá bảng (ghi sẵn trong `V2__content.sql`):
 
 ```sql
 ALTER TABLE exercises MODIFY type ENUM('word_bank','matching_pairs',
@@ -168,7 +166,7 @@ Cột này nằm trong schema từ đầu nhưng để trống cho tới khi có
 
 Lấy mã băm làm tên file có ba cái lợi gộp lại: tên do server sinh nên không dùng được để leo thư mục, hai ảnh giống hệt nhau tự nhiên trỏ về cùng một file, và tra trùng chỉ là một lần đọc chỉ mục thay vì so từng byte.
 
-Ảnh có sẵn từ `db/seed` để `checksum = NULL` — chúng không đi qua đường tải lên, và `NULL` trong MySQL không bằng `NULL` nên không bao giờ va vào nhau.
+Ảnh có sẵn từ các migration seed (`V8`–`V10`) để `checksum = NULL` — chúng không đi qua đường tải lên, và `NULL` trong MySQL không bằng `NULL` nên không bao giờ va vào nhau.
 
 ---
 
@@ -329,7 +327,7 @@ Giả định 10.000 người dùng hoạt động, mỗi người 5 bài/ngày,
 | `user_lesson_progress` | ~5 triệu (tối đa) | ~300 MB |
 | Toàn bộ nội dung học | ~50 nghìn | < 100 MB |
 
-`session_answers` chiếm ~80% dung lượng. Đó là lý do bảng này được giữ hẹp nhất có thể và chuẩn bị sẵn để phân mảnh theo tháng (`06_ops.sql`) — xoá dữ liệu quá 12 tháng bằng `DROP PARTITION` là tức thì, thay vì `DELETE` hàng triệu hàng gây khoá bảng.
+`session_answers` chiếm ~80% dung lượng. Đó là lý do bảng này được giữ hẹp nhất có thể và chuẩn bị sẵn để phân mảnh theo tháng (`V7__ops.sql`) — xoá dữ liệu quá 12 tháng bằng `DROP PARTITION` là tức thì, thay vì `DELETE` hàng triệu hàng gây khoá bảng.
 
 ---
 
@@ -357,6 +355,6 @@ Một lỗi đã biết trong bản archive: `sp_finalize_cohort` thưởng gem 
 - **Schema là nguồn sự thật.** Viết bằng SQL thuần có chủ đích (PK tổ hợp, thứ tự cột trong index, view dùng window function, ENUM). Hibernate chạy với `ddl-auto: none` — không bao giờ tự sửa bảng. Entity JPA ánh xạ lên schema có sẵn: khoá tổ hợp dùng `@EmbeddedId`, cột ENUM dùng `AttributeConverter` (mã chữ thường trong DB, hằng viết HOA trong Java), cột JSON đọc/ghi nguyên chuỗi.
 - **Entity chỉ tham chiếu bằng id qua ranh giới module.** `users.current_course_id`, `exercise_options.image_asset_id`... là `Integer`/`Long` chứ không phải `@ManyToOne`: bảng thuộc module nào thì chỉ module đó có entity; module khác hỏi qua API (`ContentApi`, `MediaApi`).
 - **Kết nối ở UTC.** URL JDBC đặt `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`; cột `TIMESTAMP` ánh xạ sang `Instant`, cột `DATE` (`last_activity_date`) sang `LocalDate` tính theo múi giờ người học.
-- **Khoá hàng thay cho stored procedure.** Luồng ghi nóng (trừ tim, chốt bài) dùng `@Lock(PESSIMISTIC_WRITE)` = `SELECT ... FOR UPDATE` trong `@Transactional`. Ba procedure trong `05_procedures.sql` giữ lại để tham khảo; xem bảng đối chiếu ở đầu `FLOWS.md`.
+- **Khoá hàng thay cho stored procedure.** Luồng ghi nóng (trừ tim, chốt bài) dùng `@Lock(PESSIMISTIC_WRITE)` = `SELECT ... FOR UPDATE` trong `@Transactional`. Ba procedure trong `V6__procedures.sql` giữ lại để tham khảo; xem bảng đối chiếu ở đầu `FLOWS.md`.
 - **Pool:** HikariCP, cỡ pool đọc từ `DB_POOL_SIZE` (mặc định 10).
 - **Job định kỳ:** `sp_nightly_cleanup()` mỗi đêm (đóng phiên treo, dọn session hết hạn) và `sp_refresh_exercise_stats()` để biết câu nào tỉ lệ sai bất thường — chưa được lên lịch; có thể gọi từ một `@Scheduled` trong module learning.

@@ -5,7 +5,7 @@
 #
 # Mở http://localhost:8088 — đăng nhập quản trị bằng ADMIN_USERNAME / ADMIN_PASSWORD.
 #
-# Ba dịch vụ: mysql (dữ liệu) <- backend (Spring Boot) <- frontend (Nginx).
+# Ba dịch vụ: mysql (dữ liệu) <- backend (Spring Boot + Flyway) <- frontend (Nginx).
 # Chỉ frontend mở cổng ra máy ngoài; MySQL và backend chỉ nhìn thấy nhau trong
 # mạng nội bộ của Compose.
 
@@ -26,21 +26,9 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?Thieu DB_PASSWORD trong file .env}
     volumes:
       - mysql-data:/var/lib/mysql
-      # Schema + seed — CHỈ chạy ở lần khởi động đầu tiên, khi volume còn trống.
-      # Tiền tố số quyết định thứ tự. Muốn dựng lại từ đầu: docker compose down -v
-      - ./db/schema/00_init.sql:/docker-entrypoint-initdb.d/00_init.sql:ro
-      - ./db/schema/01_content.sql:/docker-entrypoint-initdb.d/01_content.sql:ro
-      - ./db/schema/02_users.sql:/docker-entrypoint-initdb.d/02_users.sql:ro
-      - ./db/schema/03_progress.sql:/docker-entrypoint-initdb.d/03_progress.sql:ro
-      - ./db/schema/04_views.sql:/docker-entrypoint-initdb.d/04_views.sql:ro
-      - ./db/schema/05_procedures.sql:/docker-entrypoint-initdb.d/05_procedures.sql:ro
-      - ./db/schema/06_ops.sql:/docker-entrypoint-initdb.d/06_ops.sql:ro
-      - ./db/seed/01_lookups.sql:/docker-entrypoint-initdb.d/10_lookups.sql:ro
-      - ./db/seed/02_demo_course.sql:/docker-entrypoint-initdb.d/11_demo_course.sql:ro
-      - ./db/seed/03_more_courses.sql:/docker-entrypoint-initdb.d/12_more_courses.sql:ro
     healthcheck:
-      # Qua TCP: lúc đang nạp schema, MySQL chỉ nghe trên socket — nên chưa nạp
-      # xong thì chưa "healthy", và backend chưa khởi động.
+      # Qua TCP: lúc khởi tạo lần đầu, MySQL chỉ nghe trên socket — nên chưa xong
+      # thì chưa "healthy", và backend chưa khởi động.
       test: ["CMD-SHELL", "mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
@@ -48,7 +36,12 @@ services:
       start_period: 30s
 
   backend:
-    build: ./backend
+    # Ngữ cảnh build là gốc repo vì image cần cả backend/ lẫn db/migration.
+    # Schema do Flyway trong backend dựng/nâng cấp lúc khởi động — MySQL chỉ tạo
+    # database trống.
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     depends_on:
       mysql:

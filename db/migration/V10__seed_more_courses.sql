@@ -12,10 +12,6 @@
 -- Dải id: courses 2-3 · sections 3-6 · units 8-17 · lessons 28-57
 --         exercises 101-220 · media_assets 22-37
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- --- Ảnh cho các chủ đề mới -------------------------------------------------
 INSERT INTO media_assets (id, kind, storage_key, mime_type, alt_text) VALUES

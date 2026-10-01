@@ -1,10 +1,6 @@
 -- =============================================================================
 -- SEED 01 — Cấu hình cân bằng game & ngôn ngữ
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- Đổi số ở đây là đổi luật chơi, không cần deploy lại code.
 INSERT INTO app_config (config_key, config_value, description) VALUES

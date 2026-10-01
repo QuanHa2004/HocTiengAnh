@@ -278,7 +278,7 @@ Mọi endpoint dưới `/api/admin/` bị Spring Security chặn tập trung (`h
 
 Hiện `editor` và `admin` có cùng quyền. Tách sẵn hai bậc để sau này thêm những việc chỉ admin được làm (quản lý người dùng, xoá khoá học) mà không phải đổi schema.
 
-`npm run db:setup` tạo sẵn một tài khoản quản trị: **`admin` / `123456`**. Ngoài nó ra, mọi tài khoản đăng ký qua form đều là `learner`.
+Tài khoản quản trị đầu tiên do backend tạo từ biến môi trường `ADMIN_USERNAME` / `ADMIN_PASSWORD` (hoặc `npm run seed:admin` tạo `admin` / `123456` trên máy phát triển). Ngoài nó ra, mọi tài khoản đăng ký qua form đều là `learner`.
 
 Đổi quyền của tài khoản khác:
 
@@ -433,7 +433,7 @@ scripts/set-role.mjs      cấp/thu hồi quyền soạn nội dung
 
 ### Ba điểm kỹ thuật đáng lưu ý
 
-**1. Chốt bài là một transaction có khoá hàng.** Bản Node.js cũ gọi stored procedure `sp_complete_lesson`; bản Spring viết lại cùng logic trong `CompletionService` với `@Transactional` + `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`) trên hàng phiên rồi tới `user_stats`. Không gọi procedure từ Spring vì nó tự `START TRANSACTION` bên trong — MySQL sẽ âm thầm commit transaction bên ngoài. Các procedure vẫn nằm trong `db/schema/05_procedures.sql` để tham khảo.
+**1. Chốt bài là một transaction có khoá hàng.** Bản Node.js cũ gọi stored procedure `sp_complete_lesson`; bản Spring viết lại cùng logic trong `CompletionService` với `@Transactional` + `SELECT ... FOR UPDATE` (`@Lock(PESSIMISTIC_WRITE)`) trên hàng phiên rồi tới `user_stats`. Không gọi procedure từ Spring vì nó tự `START TRANSACTION` bên trong — MySQL sẽ âm thầm commit transaction bên ngoài. Các procedure vẫn nằm trong `db/migration/V6__procedures.sql` để tham khảo.
 
 **2. Kết nối MySQL chạy ở UTC.** URL JDBC đặt `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`, và đồng hồ của ứng dụng (`Clock`) làm tròn tới giây — cột `TIMESTAMP` không lưu phần lẻ giây và MySQL *làm tròn* khi ghi, nên giá trị Java và database luôn trùng nhau. "Hôm nay" để tính streak vẫn theo múi giờ của người học.
 

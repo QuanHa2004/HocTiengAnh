@@ -4,7 +4,7 @@ Tài liệu này mô tả **hệ thống chạy như thế nào** — từ lúc 
 
 Ba tài liệu còn lại trả lời câu hỏi khác: [`DATABASE.md`](DATABASE.md) giải thích *dữ liệu được lưu ra sao*, [`API.md`](API.md) liệt kê *các endpoint*, [`UI.md`](UI.md) nói về *giao diện*. Tài liệu này nối chúng lại thành các luồng có đầu có cuối.
 
-**Về tên hàm trong tài liệu.** Backend là Spring Boot (`backend/`), chia module theo Spring Modulith. Ba stored procedure trong `db/schema/05_procedures.sql` được giữ để tham khảo, còn logic của chúng chạy trong service Java với **đúng thứ tự và phạm vi transaction**:
+**Về tên hàm trong tài liệu.** Backend là Spring Boot (`backend/`), chia module theo Spring Modulith. Ba stored procedure trong `db/migration/V6__procedures.sql` được giữ để tham khảo, còn logic của chúng chạy trong service Java với **đúng thứ tự và phạm vi transaction**:
 
 | Stored procedure (bản cũ) | Bản Spring Boot |
 |---|---|
@@ -342,7 +342,7 @@ Bấm dấu X → `POST /api/sessions/:id/abandon` → `state = 'abandoned'` nga
 
 Khi khôi phục, client lấy `answeredExerciseIds` từ payload và **lọc bỏ những câu đã trả lời đúng** — người học không phải làm lại từ đầu.
 
-`sp_nightly_cleanup` (trong `06_ops.sql`) dọn những phiên `active` bị bỏ quên quá lâu — trường hợp người dùng đóng tab mà không bấm X.
+`sp_nightly_cleanup` (trong `V7__ops.sql`) dọn những phiên `active` bị bỏ quên quá lâu — trường hợp người dùng đóng tab mà không bấm X.
 
 ---
 
@@ -363,7 +363,7 @@ Chặn ở **hai tầng độc lập**:
 
 Tầng trang **chỉ là trải nghiệm**. Giấu nút bấm không phải là phân quyền.
 
-`npm run db:setup` tạo sẵn tài khoản `admin` / `123456`. Ngoài nó ra, cấp quyền phải qua `npm run role -- <tài-khoản> admin`. Không có endpoint "tự phong admin" — ai biết đường dẫn đó đều chiếm được quyền.
+Tài khoản quản trị đầu tiên do backend tạo từ `ADMIN_USERNAME` / `ADMIN_PASSWORD` lúc khởi động (máy phát triển còn có `npm run seed:admin` → `admin` / `123456`). Ngoài nó ra, cấp quyền phải qua `npm run role -- <tài-khoản> admin`. Không có endpoint "tự phong admin" — ai biết đường dẫn đó đều chiếm được quyền.
 
 ### Cây nội dung
 

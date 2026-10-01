@@ -84,6 +84,16 @@
 			<version>${bouncycastle.version}</version>
 		</dependency>
 
+		<!-- Migration: backend tu tao/nang cap schema luc khoi dong tu db/migration -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-mysql</artifactId>
+		</dependency>
+
 		<dependency>
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>
@@ -146,6 +156,18 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- Migration nam o db/migration cua repo (nguon su that cua schema, dung
+			     chung voi tai lieu va scripts/), duoc dong vao jar tai classpath:db/migration
+			     — vi tri mac dinh ma Flyway tim. -->
+			<resource>
+				<directory>../db/migration</directory>
+				<targetPath>db/migration</targetPath>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

@@ -125,7 +125,7 @@ public class MediaService implements MediaApi {
 	/**
 	 * Xoá một ảnh đã tải lên. Chặn nếu còn chỗ dùng (xem {@link MediaUsageProbe}).
 	 *
-	 * Ảnh có sẵn trong repo do db/seed khai báo thì không cho xoá: xoá hàng đi thì
+	 * Ảnh có sẵn trong repo do migration seed (db/migration) khai báo thì không cho xoá: xoá hàng đi thì
 	 * lần dựng database sau lại tạo lại, còn file thì mất.
 	 */
 	@Transactional

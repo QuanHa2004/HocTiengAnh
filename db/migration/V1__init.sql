@@ -1,5 +1,5 @@
 -- =============================================================================
--- 00_init.sql — Khởi tạo database & quy ước chung
+-- V1__init.sql — Khởi tạo database & quy ước chung
 -- BẢN TỐI GIẢN: 21 bảng. Học + Tim + XP + Streak.
 -- Chưa có: gems, cửa hàng, nhiệm vụ, giải đấu, thành tựu, SRS, kết bạn.
 -- (Bản đầy đủ 44 bảng nằm ở db/archive-full/ để tham khảo khi mở rộng.)
@@ -8,13 +8,8 @@
 --         window function (ROW_NUMBER trong view learning path).
 -- =============================================================================
 
-CREATE DATABASE IF NOT EXISTS `hoctienganh`
-  DEFAULT CHARACTER SET utf8mb4
-  DEFAULT COLLATE utf8mb4_0900_ai_ci;
 
-USE `hoctienganh`;
 
-SET NAMES utf8mb4;
 -- QUY ƯỚC: MỌI cột TIMESTAMP lưu ở UTC.
 -- Ngày "theo lịch người dùng" (streak) lưu kiểu DATE và được tính ở tầng app
 -- theo users.timezone TRƯỚC khi ghi xuống.

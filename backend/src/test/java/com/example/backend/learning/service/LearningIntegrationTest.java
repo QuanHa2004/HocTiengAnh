@@ -45,7 +45,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @Import(MySqlTestConfig.class)
 abstract class LearningIntegrationTest {
 
-	/** Khoá "Tiếng Anh cơ bản" trong db/seed/02_demo_course.sql. */
+	/** Khoá "Tiếng Anh cơ bản" trong db/migration/V9__seed_demo_course.sql. */
 	static final int COURSE = 1;
 	/** Bài 1 — 5 câu, 10 XP. */
 	static final int LESSON_1 = 1;

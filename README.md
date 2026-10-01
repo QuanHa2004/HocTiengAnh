@@ -33,13 +33,13 @@ Mở <http://localhost:8088> và đăng nhập quản trị bằng `ADMIN_USERNA
 
 | Dịch vụ | Vai trò |
 |---|---|
-| `mysql` | MySQL 8; lần khởi động đầu tự nạp `db/schema` + `db/seed` |
+| `mysql` | MySQL 8; chỉ tạo database trống — bảng và dữ liệu mẫu do Flyway trong backend dựng |
 | `backend` | Spring Boot; tự tạo tài khoản quản trị từ biến môi trường |
 | `frontend` | Nginx phục vụ bản build React và chuyển `/api` sang backend — dịch vụ duy nhất mở cổng ra ngoài |
 
 - **Tài khoản quản trị lấy từ biến môi trường**, không có mật khẩu mặc định. Đổi `ADMIN_PASSWORD` rồi `docker compose up -d` là mật khẩu đổi theo và các phiên đăng nhập cũ của tài khoản đó bị thu hồi. Mật khẩu tối thiểu 8 ký tự — ngắn hơn thì backend dừng khởi động kèm lời giải thích.
 - Dữ liệu MySQL và ảnh tải lên nằm trong volume nên còn nguyên qua các lần `docker compose down`. Muốn dựng lại từ đầu: `docker compose down -v`.
-- Schema chỉ được nạp khi volume MySQL còn trống. Sửa file trong `db/` sau đó thì phải `down -v` rồi `up` lại.
+- Schema do Flyway trong backend quản lý: thêm migration mới vào `db/migration/` rồi `docker compose up --build -d` là database đang có được nâng cấp, dữ liệu giữ nguyên.
 
 Ba biến `ADMIN_*` cũng dùng được khi chạy backend trực tiếp (đặt trong `.env.local`), thay cho `npm run seed:admin`.
 
@@ -66,15 +66,15 @@ SESSION_TTL_DAYS=30
 
 `.env.local` đã nằm trong `.gitignore`. Spring Boot tự đọc file này (`spring.config.import` trong `application.yaml`), không cần export biến môi trường.
 
-### 2. Dựng database
+### 2. Database: Flyway tự dựng
 
-```bash
-cd scripts
-npm install          # chỉ cài mysql2 cho các script database/kiểm thử
-npm run db:setup
-```
+Không cần bước nào. Lần đầu chạy backend (bước 3), nó tự tạo database `hoctienganh` nếu chưa có, rồi **Flyway** chạy các file trong `db/migration/` (`V1__init.sql` … `V10__seed_more_courses.sql`): **21 bảng, 3 view, 3 khoá học, 57 bài, 220 câu hỏi**. Mỗi file đã chạy được ghi vào bảng `flyway_schema_history` và không bao giờ chạy lại.
 
-Chạy 7 file trong `db/schema/` rồi 3 file trong `db/seed/`: **21 bảng, 3 view, 3 khoá học, 57 bài, 220 câu hỏi**, và tài khoản quản trị **`admin` / `123456`**. Chạy lại được nhiều lần: thứ gì đã có thì bỏ qua.
+Tài khoản quản trị: thêm `ADMIN_PASSWORD=...` (tối thiểu 8 ký tự) vào `.env.local` thì backend tự tạo `admin` lúc khởi động. Hoặc, sau khi backend đã chạy một lần: `cd scripts && npm install && npm run seed:admin` để có `admin` / `123456`.
+
+**Đổi schema:** thêm file mới `db/migration/V11__mo_ta.sql` — KHÔNG sửa file đã chạy (Flyway so checksum và từ chối khởi động nếu file cũ bị đổi).
+
+**Database có sẵn từ trước khi dùng Flyway** (dựng bằng `db:setup` bản cũ): Flyway đánh dấu nó là phiên bản 10 (*baseline*) và không chạy lại gì.
 
 | Khoá | Nội dung | Quy mô |
 |---|---|---|
@@ -163,8 +163,8 @@ Chi tiết: [`docs/API.md`](docs/API.md) mục 8.
 
 | Lệnh | Tác dụng |
 |---|---|
-| `npm run db:setup` | Dựng database + tài khoản admin, bỏ qua thứ đã tồn tại |
-| `npm run db:reset` | **XOÁ** database rồi dựng lại từ đầu — mất hết dữ liệu người dùng |
+| `npm run db:setup` | Tạo database trống nếu chưa có (bảng do Flyway dựng khi backend khởi động) |
+| `npm run db:reset` | **XOÁ** database, tạo lại rỗng — lần chạy backend kế tiếp Flyway dựng lại từ đầu. Mất hết dữ liệu người dùng |
 | `npm run seed:admin` | Tạo lại `admin` / `123456`, hoặc đặt lại mật khẩu của nó |
 | `npm run seed:demo` | Tạo học viên `demo` / `demo12345` (cần backend đang chạy) |
 | `npm run role` | Xem hoặc đổi quyền: `npm run role -- demo admin` |

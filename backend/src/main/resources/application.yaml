@@ -13,14 +13,27 @@ spring:
     # connectionTimeZone=UTC + forceConnectionTimeZoneToSession: phiên MySQL chạy
     # ở UTC, khớp quy ước "mọi cột TIMESTAMP lưu UTC" của schema. Thiếu hai tham số
     # này thì NOW() trong SQL và Instant trong Java lệch nhau đúng bằng múi giờ máy chủ.
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:hoctienganh}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    # createDatabaseIfNotExist: chưa có database thì tạo (bảng mã mặc định của MySQL 8
+    # là utf8mb4) — rồi Flyway dựng bảng. Máy mới không cần bước chuẩn bị nào.
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:hoctienganh}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8&createDatabaseIfNotExist=true
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
 
+  # Schema do Flyway quản lý: lúc khởi động, backend chạy các file trong
+  # db/migration (V1__..., V2__...) chưa từng chạy, ghi lại vào flyway_schema_history.
+  # Đã chạy rồi thì KHÔNG sửa file đó nữa — muốn đổi schema thì thêm file Vn__ mới.
+  flyway:
+    # Database có sẵn schema từ trước khi dùng Flyway (dựng bằng db:setup cũ hoặc
+    # volume Docker cũ): đánh dấu là đã ở phiên bản 10 thay vì chạy lại từ V1.
+    # Database trống thì không bị ảnh hưởng — vẫn chạy đủ V1..V10.
+    baseline-on-migrate: true
+    baseline-version: 10
+    baseline-description: Schema co san truoc khi dung Flyway
+
   jpa:
-    # Schema do db/schema/*.sql quản lý (CHECK, view, ENUM, index phủ...). Hibernate
+    # Schema do db/migration/*.sql quản lý (CHECK, view, ENUM, index phủ...). Hibernate
     # không bao giờ được tự sửa bảng.
     hibernate:
       ddl-auto: none

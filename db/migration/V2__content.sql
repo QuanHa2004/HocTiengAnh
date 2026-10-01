@@ -1,14 +1,10 @@
 -- =============================================================================
--- 01_content.sql — NỘI DUNG HỌC (9 bảng)
+-- V2__content.sql — NỘI DUNG HỌC (9 bảng)
 -- Nhóm bảng này đọc nhiều - ghi cực ít => cache thoải mái ở Next.js
 -- (unstable_cache / ISR). Không đặt cột đếm biến động vào đây.
 -- Cây: languages -> courses -> sections -> units -> lessons -> lesson_exercises
 --                                                                -> exercises
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Ngôn ngữ

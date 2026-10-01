@@ -1,5 +1,5 @@
 -- =============================================================================
--- 03_progress.sql — TIẾN ĐỘ HỌC & PHIÊN LÀM BÀI (5 bảng)
+-- V4__progress.sql — TIẾN ĐỘ HỌC & PHIÊN LÀM BÀI (5 bảng)
 --
 -- Nguyên tắc "hàng thưa" (sparse rows):
 --   KHÔNG sinh sẵn hàng "locked" cho mọi (user, lesson). Với 500 bài học và
@@ -14,10 +14,6 @@
 --   toàn bộ tiến độ của một người nằm liền kề trên đĩa -> dựng learning path là
 --   một range scan duy nhất, không random I/O.
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Ghi danh khoá học
@@ -117,7 +113,7 @@ CREATE TABLE lesson_sessions (
 -- Từng lượt trả lời — BẢNG LỚN NHẤT hệ thống (10 hàng/bài học)
 -- Giữ hàng thật hẹp. Không FK sang exercises để tránh chi phí kiểm tra ràng
 -- buộc trên đường ghi nóng, và để sau này phân mảnh theo tháng không vướng
--- (MySQL cấm FK trên bảng đã phân mảnh) — xem 06_ops.sql.
+-- (MySQL cấm FK trên bảng đã phân mảnh) — xem V7__ops.sql.
 -- -----------------------------------------------------------------------------
 CREATE TABLE session_answers (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

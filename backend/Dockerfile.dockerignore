@@ -1,0 +1,6 @@
+# Ngữ cảnh build của backend là gốc repo; file này (đặt cạnh Dockerfile) chỉ áp
+# dụng cho riêng image backend. Chỉ gửi cho Docker những gì image cần.
+*
+!backend/pom.xml
+!backend/src/
+!db/migration/

@@ -1,12 +1,8 @@
 -- =============================================================================
--- 04_views.sql — VIEW tiện dụng
+-- V5__views.sql — VIEW tiện dụng
 -- View ở đây chỉ để gom JOIN lặp đi lặp lại; KHÔNG lồng view nhiều tầng
 -- (MySQL không materialize view, view lồng nhau dễ sinh derived table tạm).
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Cây bài học đã "làm phẳng", đúng thứ tự hiển thị trên /learn.
@@ -73,7 +69,7 @@ WHERE u.status = 'active';
 
 -- -----------------------------------------------------------------------------
 -- Chất lượng câu hỏi: câu nào tỉ lệ sai bất thường thì biên tập lại
--- (cột stat_* được job chạy đêm cập nhật — xem 06_ops.sql)
+-- (cột stat_* được job chạy đêm cập nhật — xem V7__ops.sql)
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_exercise_quality AS
 SELECT

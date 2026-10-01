@@ -1,5 +1,5 @@
 -- =============================================================================
--- 02_users.sql — NGƯỜI DÙNG, XÁC THỰC, CHỈ SỐ GAMIFICATION (6 bảng)
+-- V3__users.sql — NGƯỜI DÙNG, XÁC THỰC, CHỈ SỐ GAMIFICATION (6 bảng)
 --
 -- Nguyên tắc tách bảng ở đây (quan trọng cho hiệu năng):
 --   users        : dữ liệu định danh, ĐỌC nhiều - GHI cực hiếm  -> cache được
@@ -9,10 +9,6 @@
 -- password_hash, làm bẩn buffer pool và tranh chấp khoá với luồng đăng nhập
 -- đang đọc chính hàng đó. Tách 1-1 giữ hàng nóng nhỏ gọn.
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
 -- Tài khoản
@@ -52,7 +48,7 @@ CREATE TABLE users (
 --   `hearts_updated_at` rồi tính LƯỜI tại thời điểm đọc:
 --     regen  = FLOOR(TIMESTAMPDIFF(SECOND, hearts_updated_at, NOW()) / interval)
 --     hearts = LEAST(max_hearts, hearts + regen)
---   Xem sp_sync_hearts trong 05_procedures.sql.
+--   Xem sp_sync_hearts trong V6__procedures.sql.
 --   -> O(1) cho user đang hoạt động, 0 chi phí cho user không hoạt động.
 -- -----------------------------------------------------------------------------
 CREATE TABLE user_stats (

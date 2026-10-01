@@ -37,7 +37,7 @@ jobs:
           cache: maven
 
       # Runner ubuntu-latest có sẵn Docker nên Testcontainers tự dựng MySQL 8 từ
-      # db/schema + db/seed — không cần khai báo service mysql ở đây.
+      # trống, Flyway dựng schema từ db/migration — không cần khai báo service mysql.
       - name: Test
         run: ./mvnw --batch-mode --no-transfer-progress test
 

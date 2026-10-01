@@ -13,7 +13,7 @@ Phần nghiệp vụ cốt lõi đã chắc — chấm bài ở server, chống 
 | 3 | [Tài khoản quản trị mặc định](#3-tài-khoản-quản-trị-mặc-định) — **đã làm** | Cao | Nhỏ |
 | 4 | [CI](#4-ci) — **đã làm** | Cao | Nhỏ |
 | 5 | [Docker Compose](#5-docker-compose) — **đã làm** | Trung bình | Nhỏ |
-| 6 | [Migration bằng Flyway](#6-migration-bằng-flyway) | Trung bình | Vừa |
+| 6 | [Migration bằng Flyway](#6-migration-bằng-flyway) — **đã làm** | Trung bình | Vừa |
 | 7 | [Dọn dữ liệu bằng `@Scheduled`](#7-dọn-dữ-liệu-bằng-scheduled) | Trung bình | Nhỏ |
 | 8 | [Lưu trữ ảnh](#8-lưu-trữ-ảnh) | Trung bình | Vừa |
 | 9 | [Tài liệu API tự sinh](#9-tài-liệu-api-tự-sinh) | Trung bình | Nhỏ |
@@ -31,7 +31,7 @@ Phần nghiệp vụ cốt lõi đã chắc — chấm bài ở server, chống 
 
 > **Đã làm.** 11 integration test trong `backend/src/test/java/com/example/backend/learning/service/`
 > (`CompletionServiceIntegrationTest`, `HeartServiceIntegrationTest`, `SessionGuardIntegrationTest`),
-> chạy trên MySQL 8 trong Docker dựng từ chính `db/schema` + `db/seed`, với đồng hồ chỉnh được
+> chạy trên MySQL 8 trong Docker dựng bằng chính các migration Flyway trong `db/migration`, với đồng hồ chỉnh được
 > (`support/MutableClock`). Đã kiểm chứng test đồng thời thật sự bắt lỗi: bỏ kiểm tra `state`
 > trong `CompletionService` thì cả 8 request đều cộng XP và test đỏ. Phần dưới giữ lại để tham khảo.
 
@@ -106,13 +106,18 @@ Nhỏ, nhanh, và nhà tuyển dụng nhìn thấy ngay trên trang repo.
 
 ### 6. Migration bằng Flyway
 
-**Hiện trạng.** Schema là các file `db/schema/00_init.sql` … `06_ops.sql` chạy bằng tay. Khi đổi schema, không có cách biết một database đang ở phiên bản nào.
+> **Đã làm.** SQL chuyển vào `db/migration/` (`V1__init.sql` … `V10__seed_more_courses.sql`), Maven đóng gói vào
+> jar, backend chạy Flyway lúc khởi động. Database có sẵn từ trước được *baseline* ở phiên bản 10 (đã thử trên
+> volume Docker đang dùng). Docker, Testcontainers và máy phát triển giờ đều dựng schema bằng cùng một đường.
+> `FlywayMigrationIntegrationTest` kiểm đủ 10 migration, số bảng/view/thủ tục và dữ liệu mẫu.
+
+**Hiện trạng (trước đây).** Schema là các file `db/schema/00_init.sql` … `06_ops.sql` chạy bằng tay. Khi đổi schema, không có cách biết một database đang ở phiên bản nào.
 
 **Đề xuất.** Chuyển sang **Flyway** (`V1__init.sql`, `V2__...`). Hibernate vẫn giữ `ddl-auto: none`; Flyway chạy khi ứng dụng khởi động và ghi lịch sử vào bảng `flyway_schema_history`. Testcontainers ở mục 1 cũng dùng luôn các migration này.
 
 ### 7. Dọn dữ liệu bằng `@Scheduled`
 
-**Hiện trạng.** Việc xoá phiên đăng nhập hết hạn và đóng phiên học bị bỏ quên nằm trong `sp_nightly_cleanup` / `ev_nightly_cleanup` (`db/schema/06_ops.sql`) — chỉ chạy khi MySQL bật `event_scheduler`, mà mặc định thường tắt.
+**Hiện trạng.** Việc xoá phiên đăng nhập hết hạn và đóng phiên học bị bỏ quên nằm trong `sp_nightly_cleanup` / `ev_nightly_cleanup` (`db/migration/V7__ops.sql`) — chỉ chạy khi MySQL bật `event_scheduler`, mà mặc định thường tắt.
 
 **Đề xuất.** Viết lại thành một `@Scheduled` job trong Spring, để việc dọn dẹp đi cùng ứng dụng thay vì phụ thuộc cấu hình database.
 

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 05_procedures.sql — LUỒNG GHI NGUYÊN TỬ
+-- V6__procedures.sql — LUỒNG GHI NGUYÊN TỬ
 --
 -- Vì sao dùng stored procedure cho "hoàn thành bài học":
 --   Một lượt hoàn thành bài chạm vào 5 bảng (lesson_sessions,
@@ -15,10 +15,6 @@
 -- không được nạp trên RDS/PlanetScale) — và vì streak phải theo lịch của người
 -- học, không theo UTC.
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 DELIMITER $$
 

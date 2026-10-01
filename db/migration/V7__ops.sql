@@ -1,11 +1,7 @@
 -- =============================================================================
--- 06_ops.sql — VẬN HÀNH: JOB DỌN DẸP, THỐNG KÊ, PHÂN MẢNH
+-- V7__ops.sql — VẬN HÀNH: JOB DỌN DẸP, THỐNG KÊ, PHÂN MẢNH
 -- CHƯA CẦN CHẠY LÚC MỚI LÀM (trừ 2 procedure dọn dẹp, nên chạy hằng đêm).
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 DELIMITER $$
 

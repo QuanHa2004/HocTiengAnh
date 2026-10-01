@@ -2,10 +2,6 @@
 -- SEED 02 — Khoá học mẫu: minh hoạ CÁCH LƯU cả 4 dạng bài tập
 -- Đây là phần đáng đọc nhất nếu bạn muốn hiểu mô hình exercises/exercise_options.
 -- =============================================================================
-USE `hoctienganh`;
--- Mỗi file tự khai báo bảng mã: client `mysql` không phải lúc nào cũng mặc định utf8mb4
--- (trong Docker là latin1), và mỗi file chạy trên một kết nối riêng.
-SET NAMES utf8mb4;
 
 -- --- Media (đường dẫn tương đối trong /public hoặc key trên CDN) -------------
 -- Anh la SVG that trong public/media/img/vocab/.
